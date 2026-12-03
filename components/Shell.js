@@ -9,31 +9,31 @@ import { Icon } from './Icons';
 const WORK = [
   { href: '/lidgen', label: 'Лідген', icon: 'mail' },
   { href: '/clients', label: 'Клієнти [ сайти ]', icon: 'users' },
-  { href: '/soon/curator', label: 'Кураторство [ Даша ]', icon: 'userPlus' },
-  { href: '/soon/course', label: 'Моє навчання [ план ]', icon: 'mic' },
-  { href: '/soon/behance', label: 'Behance', icon: 'behance' },
-  { href: '/soon/linkedin', label: 'LinkedIn', icon: 'linkedin' },
-  { href: '/soon/dribbble', label: 'Dribbble', icon: 'dribbble' },
-  { href: '/soon/pinterest', label: 'Pinterest', icon: 'pinterest' },
+  { href: '/curator', label: 'Кураторство [ Даша ]', icon: 'userPlus' },
+  { href: '/course', label: 'Моє навчання [ план ]', icon: 'mic' },
+  { href: '/portfolio/behance', label: 'Behance', icon: 'behance' },
+  { href: '/portfolio/linkedin', label: 'LinkedIn', icon: 'linkedin' },
+  { href: '/portfolio/dribbble', label: 'Dribbble', icon: 'dribbble' },
+  { href: '/portfolio/pinterest', label: 'Pinterest', icon: 'pinterest' },
   { href: '/soon/site', label: 'Мій сайт', icon: 'monitor', disabled: true },
   { href: '/soon/consult', label: 'Консультації', icon: 'users', disabled: true },
   { href: '/soon/guide', label: 'Гайд', icon: 'doc', disabled: true }
 ];
 
 const PERSONAL = [
-  { href: '/soon/today', label: 'Сьогодні', icon: 'sun' },
-  { href: '/soon/goal', label: 'Ціль: 5K', icon: 'target' },
+  { href: '/today', label: 'Сьогодні', icon: 'sun' },
+  { href: '/goal', label: 'Ціль: 5K', icon: 'target' },
   {
-    href: '/instagram/plan', label: 'Instagram', icon: 'mic', match: ['/instagram', '/soon/storytelling', '/soon/ig-stats'],
+    href: '/instagram/plan', label: 'Instagram', icon: 'mic', match: ['/instagram'],
     children: [
       { href: '/instagram/plan', label: 'Контент - план' },
       { href: '/instagram/ideas', label: 'Банк ідей' },
-      { href: '/soon/storytelling', label: 'Сторітеллінг' },
-      { href: '/soon/ig-stats', label: 'Статистика' }
+      { href: '/instagram/stories', label: 'Сторітеллінг' },
+      { href: '/instagram/stats', label: 'Статистика' }
     ]
   },
-  { href: '/soon/threads', label: 'Threads', icon: 'at' },
-  { href: '/soon/finance', label: 'Фінанси', icon: 'wallet' }
+  { href: '/threads', label: 'Threads', icon: 'at' },
+  { href: '/finance', label: 'Фінанси', icon: 'wallet' }
 ];
 
 function inGroup(item, path) {

@@ -186,3 +186,20 @@ select.field { padding-right: 6px; }
 .agreements input:focus { border-bottom: 1px solid var(--line); }
 .agreements-add { background: none; border: 0; color: var(--gray); font-family: var(--work); font-size: 11px; padding: 4px 0; cursor: pointer; }
 .agreements-add:hover { color: var(--white); }
+
+/* ---------- Shared bits for v2 sections ---------- */
+.pills { display: inline-flex; background: var(--card); border-radius: 20px; padding: 4px; align-self: flex-start; flex-wrap: wrap; }
+.pills button { height: 30px; padding: 0 16px; border-radius: 16px; border: 0; background: none; color: var(--white); font-family: var(--sans); font-size: 11px; letter-spacing: -0.03em; }
+.pills button.on { background: var(--white); color: var(--bg); }
+.prio { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: none; }
+.prio.high { background: var(--red); }
+.prio.mid { background: #d9d9d9; }
+.prio.low { background: var(--gray); }
+.inline-input { background: none; border: 0; outline: none; color: var(--white); font: inherit; width: 100%; padding: 0; }
+.inline-input:focus { border-bottom: 1px solid var(--line); }
+.title-btn { background: none; border: 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--white); }
+.num-cell { font-family: var(--sans); letter-spacing: -0.04em; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.addbar { display: flex; align-items: center; gap: 8px; background: var(--field); padding: 4px; border-radius: 2px; flex-wrap: wrap; }
+.addbar .field { background: none; }
+@media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } }
