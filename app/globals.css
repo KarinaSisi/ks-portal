@@ -13,8 +13,8 @@
   --chip: rgba(255, 255, 255, 0.3);
   --red: #e5483d;
   --green: #a7c957;
-  --sans: 'Poppins', 'Manrope', system-ui, sans-serif;
-  --work: 'Work Sans', 'Inter', system-ui, sans-serif;
+  --sans: 'Poppins', 'Noto Sans', system-ui, sans-serif;
+  --work: 'Work Sans', 'Noto Sans', system-ui, sans-serif;
   --serif: 'Nyght Serif', Georgia, serif;
 }
 
