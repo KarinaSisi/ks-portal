@@ -80,7 +80,7 @@ export default function CuratorPage() {
         </div>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Хто</th><th>Коли зайшла</th><th>Точка А</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 120 }}>Оплата</th></tr></thead>
+            <thead><tr><th>Хто</th><th>Коли зайшла</th><th>Точка А</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
             <tbody>
               {shown.map((s) => {
                 const pct = s.price ? (Number(s.paid || 0) / Number(s.price)) * 100 : 0;
@@ -97,7 +97,12 @@ export default function CuratorPage() {
                     <td>{money(s.price, s.currency)}</td>
                     <td>{money(s.paid, s.currency)}</td>
                     <td className={left(s) ? '' : 'green'}>{left(s) ? money(left(s), s.currency) : 'Оплачено'}</td>
-                    <td><Progress pct={pct} /></td>
+                    <td>
+                      <div className="row" style={{ gap: 8 }}>
+                        <span className="num-cell" style={{ width: 34, color: pct >= 100 ? 'var(--green)' : 'var(--white)' }}>{Math.round(pct)}%</span>
+                        <div style={{ flex: 1 }}><Progress pct={pct} /></div>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
