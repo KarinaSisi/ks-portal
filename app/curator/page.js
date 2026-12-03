@@ -7,12 +7,12 @@ import Modal from '@/components/Modal';
 import { Icon } from '@/components/Icons';
 import { SetupNotice, Stat, Pills, Progress } from '@/components/ui';
 import { useRows, toForm } from '@/lib/rows';
-import { dm, dmy, today, diffDays } from '@/lib/dates';
+import { dm, dmy, today, diffDays, deadline } from '@/lib/dates';
 import { money } from '@/lib/money';
 
 const STATUSES = ['Навчається', 'На паузі', 'Захист', 'Завершила', 'Пішла'];
 const P_STATUSES = ['Думає', 'Консультація', 'Чекає старту', 'Передоплата', 'Зайшла', 'Відмова'];
-const EMPTY_S = { name: '', joined: '', point_a: '', status: 'Навчається', price: '', paid: '', currency: 'USD', notes: '' };
+const EMPTY_S = { name: '', joined: '', end_date: '', point_a: '', status: 'Навчається', price: '', paid: '', currency: 'USD', notes: '' };
 const EMPTY_P = { name: '', status: 'Думає', est_start: '', tariff: '', comment: '' };
 
 const left = (s) => Math.max(Number(s.price || 0) - Number(s.paid || 0), 0);
@@ -26,6 +26,7 @@ export default function CuratorPage() {
   const [q, setQ] = useState('');
 
   const active = students.rows.filter((s) => !['Завершила', 'Пішла'].includes(s.status));
+  const overdue = active.filter((s) => s.end_date && diffDays(s.end_date) < 0).length;
   const shown = students.rows.filter((s) =>
     (filter === 'all' || (filter === 'active' ? active.includes(s) : !active.includes(s))) &&
     (!q.trim() || [s.name, s.point_a, s.notes].join(' ').toLowerCase().includes(q.trim().toLowerCase())));
@@ -61,7 +62,7 @@ export default function CuratorPage() {
       <SetupNotice show={students.needsSetup} />
 
       <div className="grid4">
-        <Stat label="Учениці" value={active.length} unit="навчаються" sub={`усього ${students.rows.length}`} />
+        <Stat label="Учениці" value={active.length} unit="навчаються" sub={overdue ? `${overdue} вже перевищили термін` : `усього ${students.rows.length}`} tone={overdue ? 'red' : ''} />
         <Stat label="Сума навчань" value={both(sums.priceUSD, sums.priceUAH)} />
         <Stat label="Оплачено" value={both(sums.paidUSD, sums.paidUAH)} sub={sums.priceUSD ? `${Math.round((sums.paidUSD / sums.priceUSD) * 100)}% від суми` : ''} />
         <Stat label="Лишилось отримати" value={both(sums.leftUSD, sums.leftUAH)} tone={sums.leftUSD || sums.leftUAH ? '' : 'green'} sub={sums.leftUSD || sums.leftUAH ? 'по всіх ученицях' : 'Все оплачено'} />
@@ -80,14 +81,27 @@ export default function CuratorPage() {
         </div>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Хто</th><th>Коли зайшла</th><th>Точка А</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
+            <thead><tr><th>Хто</th><th>Коли зайшла</th><th>Закінчити до</th><th>Точка А</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
             <tbody>
               {shown.map((s) => {
                 const pct = s.price ? (Number(s.paid || 0) / Number(s.price)) * 100 : 0;
                 return (
-                  <tr key={s.id} className="clickable" onClick={() => setEditS(toForm(s, EMPTY_S))}>
+                  <tr key={s.id} className="clickable" onClick={() => setEditS(toForm(s, EMPTY_S))}
+                    style={s.end_date && diffDays(s.end_date) < 0 && !['Завершила', 'Пішла'].includes(s.status) ? { boxShadow: 'inset 2px 0 0 var(--red)' } : undefined}>
                     <td style={{ fontWeight: 500 }}>{s.name}</td>
                     <td>{dmy(s.joined) || '—'}</td>
+                    <td>
+                      {s.end_date ? (() => {
+                        const d = deadline(s.end_date);
+                        const live = !['Завершила', 'Пішла'].includes(s.status);
+                        return (
+                          <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                            <span className={live && d.tone === 'late' ? 'red' : ''}>{dmy(s.end_date)}</span>
+                            {live ? <span className={d.tone === 'late' ? 'red' : 'muted'} style={{ fontSize: 9.5, textTransform: 'none' }}>{d.tone === 'late' ? `Прострочено на ${-diffDays(s.end_date)} дн.` : d.label}</span> : null}
+                          </span>
+                        );
+                      })() : '—'}
+                    </td>
                     <td style={{ textTransform: 'none', maxWidth: 260 }}>{s.point_a || '—'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <select className="status-select" value={s.status} onChange={(e) => students.patch(s.id, { status: e.target.value })} aria-label={`Статус: ${s.name}`}>
@@ -167,6 +181,7 @@ function StudentForm({ s, onSave, onDelete }) {
     <form className="form-grid" onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
       <label>Ім’я<input className="field" required value={f.name} onChange={set('name')} /></label>
       <label>Коли зайшла<input className="field" type="date" value={f.joined} onChange={set('joined')} /></label>
+      <label className="full">Має закінчити до<input className="field" type="date" value={f.end_date} onChange={set('end_date')} /></label>
       <label className="full">Точка А<textarea className="field" rows={3} placeholder="З чим прийшла: досвід, цілі, страхи" value={f.point_a} onChange={set('point_a')} /></label>
       <label>Статус<select className="field" value={f.status} onChange={set('status')}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
       <label>Валюта<select className="field" value={f.currency} onChange={set('currency')}><option value="USD">$</option><option value="UAH">₴</option></select></label>

@@ -58,6 +58,8 @@ create table if not exists public.students (
   created_at timestamptz not null default now()
 );
 
+alter table public.students add column if not exists end_date date;
+
 create table if not exists public.prospects (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
