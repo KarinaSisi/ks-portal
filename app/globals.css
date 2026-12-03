@@ -1,11 +1,6 @@
-/* Drop the Nyght Serif files into /public/fonts with these names to switch from the fallback */
-@font-face {
-  font-family: 'Nyght Serif';
-  src: url('/fonts/NyghtSerif-Italic.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+@font-face { font-family: 'Nyght Serif'; src: url('/fonts/NyghtSerif-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Nyght Serif'; src: url('/fonts/NyghtSerif-RegularItalic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Nyght Serif'; src: url('/fonts/NyghtSerif-MediumItalic.woff2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
 
 :root {
   --bg: #0c0c0f;
@@ -20,7 +15,7 @@
   --green: #a7c957;
   --sans: 'Poppins', 'Manrope', system-ui, sans-serif;
   --work: 'Work Sans', 'Inter', system-ui, sans-serif;
-  --serif: 'Nyght Serif', 'Cormorant Garamond', Georgia, serif;
+  --serif: 'Nyght Serif', Georgia, serif;
 }
 
 * { box-sizing: border-box; }

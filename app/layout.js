@@ -10,9 +10,9 @@ export const metadata = {
 export const viewport = { themeColor: '#0C0C0F' };
 
 // Poppins and Work Sans have no Cyrillic, so Manrope and Inter fill in the Ukrainian letters.
-// Cormorant Garamond italic stands in for Nyght Serif until its file is added.
+// Nyght Serif is self-hosted from /public/fonts.
 const FONTS =
-  'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500&family=Work+Sans:wght@400;500&family=Manrope:wght@400;500&family=Inter:wght@400;500&family=Cormorant+Garamond:ital,wght@1,500&display=swap';
+  'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500&family=Work+Sans:wght@400;500&family=Manrope:wght@400;500&family=Inter:wght@400;500&display=swap';
 
 export default function RootLayout({ children }) {
   return (

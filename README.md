@@ -11,7 +11,7 @@ Next.js + Supabase, хостинг на Vercel.
    - `NEXT_PUBLIC_SUPABASE_URL` — Project URL з Supabase (кнопка Connect або Project Settings → API)
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — anon / publishable key звідти ж
    Потім Deploy.
-4. **Шрифт Nyght Serif.** Поклади файл у `public/fonts/NyghtSerif-Italic.woff2`. Поки його немає, курсивні заголовки показуються схожим запасним шрифтом.
+4. **Шрифти.** Nyght Serif уже лежить у `public/fonts`.
 
 ## Що де зберігається
 
