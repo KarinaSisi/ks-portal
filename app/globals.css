@@ -67,7 +67,8 @@ input[type='date'] { color-scheme: dark; }
 .banner .crumb { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-family: var(--work); font-weight: 500; font-size: 9.5px; color: var(--gray); text-transform: uppercase; }
 .banner.photo .crumb { color: #7a7a7a; }
 .banner h1 {
-  margin: 0; font-family: var(--sans); font-weight: 500; font-size: 89px; letter-spacing: -0.1em; line-height: 1;
+  margin: 0; font-family: var(--sans); font-weight: 500; font-size: 89px; letter-spacing: -0.1em; line-height: 1.15;
+  padding: 0.04em 0.15em 0.08em 0; /* room so the gradient doesn't clip the last letter or the descenders */
   background: linear-gradient(90deg, #ecf3f9 0%, #585858 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .banner.photo h1 { background: linear-gradient(90deg, #111 0%, #444 100%); -webkit-background-clip: text; background-clip: text; }
