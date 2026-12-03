@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Shell from '@/components/Shell';
 import Banner from '@/components/Banner';
 import Modal from '@/components/Modal';
@@ -26,9 +26,55 @@ export default function IgStatsPage() {
   const [post, setPost] = useState(null);
   const [by, setBy] = useState('rubric');
 
+  const media = useRows('ig_media', (q) => q.order('posted_at', { ascending: false }));
+  const [integ, setInteg] = useState(undefined); // undefined = loading, null = not connected
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
+
   useEffect(() => {
     supabase.from('leads').select('*').eq('channel', 'Instagram').order('contact_date', { ascending: false }).then(({ data }) => setLeads(data || []));
   }, []);
+
+  const loadInteg = useCallback(async () => {
+    const { data } = await supabase.from('integrations').select('provider,account,synced_at,last_error').eq('provider', 'instagram').maybeSingle();
+    setInteg(data || null);
+    return data || null;
+  }, []);
+
+  const sync = useCallback(async () => {
+    setSyncing(true);
+    setSyncMsg('');
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch('/api/instagram/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+      body: JSON.stringify({ day: today() })
+    });
+    const body = await res.json().catch(() => ({}));
+    setSyncMsg(res.ok ? `Оновлено: ${body.posts} постів` : body.error || 'Не вдалося оновити');
+    await Promise.all([snaps.load(), media.load(), loadInteg()]);
+    setSyncing(false);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pull fresh numbers when the page opens, at most every 6 hours.
+  useEffect(() => {
+    loadInteg().then((i) => {
+      if (i && (!i.synced_at || Date.now() - new Date(i.synced_at).getTime() > 6 * 36e5)) sync();
+    });
+  }, [loadInteg, sync]);
+
+  async function connect(token) {
+    const { error } = await supabase.from('integrations').upsert({ provider: 'instagram', token: token.trim(), refreshed_at: new Date().toISOString() });
+    if (error) return alert('Не вдалося зберегти: ' + error.message);
+    await loadInteg();
+    sync();
+  }
+
+  async function disconnect() {
+    if (!confirm('Відключити Instagram? Вже підтягнуті цифри залишаться.')) return;
+    await supabase.from('integrations').delete().eq('provider', 'instagram');
+    setInteg(null);
+  }
 
   const last = snaps.rows[snaps.rows.length - 1];
   const prev = snaps.rows[snaps.rows.length - 2];
@@ -39,6 +85,23 @@ export default function IgStatsPage() {
   const chart = snaps.rows.slice(-12);
   const maxF = Math.max(1, ...chart.map((s) => n(s.followers)));
   const minF = Math.min(...chart.map((s) => n(s.followers)));
+
+  const autoTop = useMemo(() => [...media.rows].filter((m) => m.product_type !== 'STORY')
+    .sort((a, b) => n(b.views ?? b.reach) - n(a.views ?? a.reach)).slice(0, 8), [media.rows]);
+  const typeName = (m) => (m.product_type === 'REELS' ? 'Рілс' : m.media_type === 'CAROUSEL_ALBUM' ? 'Карусель' : m.media_type === 'VIDEO' ? 'Відео' : 'Фото');
+  const autoGroups = useMemo(() => {
+    const g = {};
+    media.rows.filter((m) => m.product_type !== 'STORY' && (m.views != null || m.reach != null)).forEach((m) => {
+      const k = typeName(m);
+      g[k] = g[k] || { v: 0, c: 0, i: 0, r: 0 };
+      g[k].v += n(m.views ?? m.reach); g[k].c += 1; g[k].i += n(m.interactions); g[k].r += n(m.reach);
+    });
+    const rows = Object.entries(g).map(([k, x]) => ({ k, views: Math.round(x.v / x.c), er: x.r ? Math.round((x.i / x.r) * 1000) / 10 : 0, c: x.c }));
+    const max = Math.max(1, ...rows.map((r) => r.views));
+    return rows.sort((a, b) => b.views - a.views).map((r) => ({ ...r, w: (r.views / max) * 100 }));
+  }, [media.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hasAuto = media.rows.length > 0;
+  const firstLine = (t) => (t || '').split('\n')[0].slice(0, 80) || 'Без підпису';
 
   const top = useMemo(() => [...posts.rows].filter((p) => p.hit || p.views != null)
     .sort((a, b) => (b.hit - a.hit) || n(b.views) - n(a.views)).slice(0, 8), [posts.rows]);
@@ -72,9 +135,25 @@ export default function IgStatsPage() {
       <Banner crumb="Особисте // Інстаграм // Статистика" title="Статистика" serif="inst" />
       <SetupNotice show={snaps.needsSetup} />
 
+      {integ === null ? <ConnectCard onConnect={connect} /> : null}
+      {integ ? (
+        <div className="card between" style={{ padding: '12px 16px', flexWrap: 'wrap' }}>
+          <span className="row" style={{ gap: 10 }}>
+            <span className={`prio ${integ.last_error ? 'high' : 'mid'}`} style={{ background: integ.last_error ? 'var(--red)' : 'var(--green)' }} />
+            <span style={{ fontSize: 12 }}>Instagram підключено{integ.account ? ` // @${integ.account}` : ''}</span>
+            <span className="mono-label">{syncing ? 'Оновлюю…' : integ.synced_at ? `оновлено ${new Date(integ.synced_at).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</span>
+          </span>
+          <span className="row">
+            {integ.last_error ? <span className="red" style={{ fontSize: 11 }}>{integ.last_error}</span> : syncMsg ? <span className="muted" style={{ fontSize: 11 }}>{syncMsg}</span> : null}
+            <button type="button" className="btn" disabled={syncing} onClick={sync}>{syncing ? 'Оновлюю…' : 'Оновити з Instagram'}</button>
+            <button type="button" className="btn link" onClick={disconnect}>Відключити</button>
+          </span>
+        </div>
+      ) : null}
+
       <div className="between">
-        <span className="mono-label">[ {last ? `Останній знімок: ${dm(last.day)}` : 'Знімків ще немає'} — цифри з Instagram → Професійна панель ]</span>
-        <button type="button" className="btn" onClick={() => setEditing({ ...EMPTY, day: t0, followers: last?.followers ?? '' })}><Icon.plus /> Внести цифри</button>
+        <span className="mono-label">[ {last ? `Останній знімок: ${dm(last.day)}` : 'Знімків ще немає'}{integ ? ' — охоплення, перегляди і візити за 7 днів' : ''} ]</span>
+        <button type="button" className={integ ? 'btn ghost' : 'btn'} onClick={() => setEditing({ ...EMPTY, day: t0, followers: last?.followers ?? '' })}><Icon.plus /> Внести вручну</button>
       </div>
 
       <div className="grid4">
@@ -105,8 +184,21 @@ export default function IgStatsPage() {
 
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)' }}>
         <section className="card">
-          <h2 className="card-title" style={{ marginBottom: 6 }}>Що заходить</h2>
-          {top.map((p) => (
+          <div className="between" style={{ marginBottom: 6 }}>
+            <h2 className="card-title">Що заходить</h2>
+            {hasAuto ? <span className="mono-label">[ Останні {media.rows.length} постів з Instagram ]</span> : null}
+          </div>
+          {hasAuto ? autoTop.map((m) => (
+            <a key={m.id} href={m.permalink} target="_blank" rel="noreferrer" className="list-row" style={{ gridTemplateColumns: '44px minmax(0, 1fr) auto', textDecoration: 'none', color: 'var(--white)', padding: '8px 0' }}>
+              <span style={{ width: 44, height: 44, borderRadius: 2, background: m.thumbnail ? `center / cover url(${m.thumbnail})` : 'var(--field)' }} />
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                <span style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{firstLine(m.caption)}</span>
+                <span className="muted" style={{ fontSize: 10.5 }}>{dm((m.posted_at || '').slice(0, 10))} // {typeName(m)} // {fmt(m.likes)} лайк. // {fmt(m.saved)} збер. // {fmt(m.shares)} репост.</span>
+              </span>
+              <span className="mono-label" style={{ textAlign: 'right' }}>{fmt(m.views ?? m.reach)}<br />перегл.</span>
+            </a>
+          )) : null}
+          {!hasAuto ? top.map((p) => (
             <button key={p.id} type="button" onClick={() => setPost(p)} className="list-row" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto auto', width: '100%', background: 'none', border: 0, borderTop: '1px solid var(--line)', color: 'var(--white)', textAlign: 'left', padding: 0 }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                 <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.hit ? '★ ' : ''}{p.title}</span>
@@ -115,23 +207,31 @@ export default function IgStatsPage() {
               <span className="mono-label">{fmt(p.views)} перегл. // {fmt(p.saves)} збер.</span>
               <span className="tag">+{n(p.new_followers)} підп.</span>
             </button>
-          ))}
-          {posts.loaded && !top.length ? <div className="empty">Відкрий опублікований пост у контент-плані й внеси результати — тут з’являться найкращі</div> : null}
+          )) : null}
+          {!hasAuto && posts.loaded && !top.length ? <div className="empty">Відкрий опублікований пост у контент-плані й внеси результати — тут з’являться найкращі</div> : null}
         </section>
 
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="between">
             <h2 className="card-title">Середні перегляди</h2>
-            <Pills label="Групувати" value={by} onChange={setBy} items={[['rubric', 'Рубрики'], ['format', 'Формати']]} />
+            {hasAuto ? <span className="mono-label">[ за форматом // ER = взаємодії / охоплення ]</span> : <Pills label="Групувати" value={by} onChange={setBy} items={[['rubric', 'Рубрики'], ['format', 'Формати']]} />}
           </div>
-          {groups.map((g) => (
+          {hasAuto ? autoGroups.map((g) => (
+            <div key={g.k} style={{ display: 'grid', gridTemplateColumns: '80px 1fr 64px 60px', gap: 12, alignItems: 'center', fontFamily: 'var(--sans)', fontSize: 12, letterSpacing: '-0.04em' }}>
+              <span>{g.k}</span>
+              <div className="bar" style={{ height: 10 }}><span style={{ width: `${g.w}%` }} /></div>
+              <span style={{ textAlign: 'right' }}>{fmt(g.views)}</span>
+              <span className="muted" style={{ textAlign: 'right' }}>ER {g.er}%</span>
+            </div>
+          )) : null}
+          {!hasAuto ? groups.map((g) => (
             <div key={g.k} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 64px', gap: 12, alignItems: 'center', fontFamily: 'var(--sans)', fontSize: 12, letterSpacing: '-0.04em' }}>
               <span>{g.k}</span>
               <div className="bar" style={{ height: 10 }}><span style={{ width: `${g.w}%` }} /></div>
               <span style={{ textAlign: 'right' }}>{fmt(g.views)}</span>
             </div>
-          ))}
-          {!groups.length ? <div className="empty">Поки немає постів з цифрами</div> : null}
+          )) : null}
+          {!hasAuto && !groups.length ? <div className="empty">Поки немає постів з цифрами</div> : null}
         </section>
       </div>
 
@@ -196,5 +296,35 @@ function SnapForm({ s, onSave, onDelete }) {
         <button className="btn" style={{ height: 32 }}>Зберегти</button>
       </div>
     </form>
+  );
+}
+
+function ConnectCard({ onConnect }) {
+  const [token, setToken] = useState('');
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="between" style={{ flexWrap: 'wrap' }}>
+        <div>
+          <h2 className="card-title">Підключи Instagram — цифри підтягуватимуться самі</h2>
+          <span className="mono-label">[ Підписники, охоплення, перегляди, візити профілю, результати кожного поста ]</span>
+        </div>
+        <button type="button" className="btn link" onClick={() => setOpen((v) => !v)}>{open ? 'Сховати інструкцію' : 'Як отримати токен'}</button>
+      </div>
+      {open ? (
+        <ol className="muted2" style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.7 }}>
+          <li>Зайди на developers.facebook.com → My Apps → Create App.</li>
+          <li>Обери сценарій для Instagram (керування контентом / повідомленнями в Instagram) і створи застосунок.</li>
+          <li>У меню застосунку: Instagram → API setup with Instagram login.</li>
+          <li>У кроці «Generate access tokens» додай свій акаунт і натисни Generate token, увійди в Instagram.</li>
+          <li>Скопіюй токен і встав нижче. Він діє 60 днів, портал сам його продовжує, поки ти заходиш сюди хоч раз на кілька тижнів.</li>
+        </ol>
+      ) : null}
+      <form className="addbar" onSubmit={(e) => { e.preventDefault(); if (token.trim()) onConnect(token); }}>
+        <input className="field" style={{ flex: 1 }} type="password" autoComplete="off" placeholder="Встав токен Instagram (починається з IG…)" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Токен Instagram" />
+        <button className="btn">Підключити</button>
+      </form>
+      <span className="muted" style={{ fontSize: 10.5 }}>Токен зберігається тільки в твоїй базі й використовується лише для читання статистики. Не надсилай його нікому в чат.</span>
+    </section>
   );
 }

@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { today, dm, diffDays, startOfWeek, addDays } from '@/lib/dates';
 
 const STATUSES = ['Новий', 'Написали', 'Мовчить', 'Не прочитав', 'Дзвінок', 'КП', 'Оплата', 'Втрачено'];
-const CHANNELS = ['Threads', 'Instagram', 'LinkedIn', 'Behance', 'Telegram', 'Холодні', 'Партнерство', 'Рекомендація', 'Сайт', 'Інше'];
+const CHANNELS = ['Threads', 'Instagram', 'LinkedIn', 'Behance', 'Dribbble', 'Pinterest', 'Telegram', 'Холодні', 'Партнерство', 'Рекомендація', 'Сайт', 'Інше'];
 const EMPTY = { contact_date: '', client: '', who_wrote: 'Я', contact_url: '', niche: '', budget: '', status: 'Новий', channel: 'Threads', next_contact: '', refusal_reason: '', notes: '' };
 
 const clean = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === '' ? null : v]));
