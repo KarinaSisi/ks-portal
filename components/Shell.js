@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase, isConfigured } from '@/lib/supabase';
 import { Icon } from './Icons';
 
@@ -36,6 +36,11 @@ const PERSONAL = [
   { href: '/finance', label: 'Фінанси', icon: 'wallet' }
 ];
 
+// Who is looking: the owner (Karina) or a guest who only sees «Кураторство» (Даша).
+const RoleContext = createContext({ guest: false, owner: null });
+export const useRole = () => useContext(RoleContext);
+const GUEST_HOME = '/curator';
+
 function inGroup(item, path) {
   return (item.match || []).some((m) => path.startsWith(m));
 }
@@ -67,12 +72,16 @@ export default function Shell({ children }) {
   const path = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [role, setRole] = useState({ guest: false, owner: null });
 
   useEffect(() => {
     if (!isConfigured) { setReady(true); return; }
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) router.replace('/login');
-      else setReady(true);
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session) { router.replace('/login'); return; }
+      // A row in curator_members means this account was invited to view someone's curator section.
+      const { data: link } = await supabase.from('curator_members').select('owner').eq('member', data.session.user.id).limit(1).maybeSingle();
+      setRole(link ? { guest: true, owner: link.owner } : { guest: false, owner: data.session.user.id });
+      setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       if (!session) router.replace('/login');
@@ -83,6 +92,10 @@ export default function Shell({ children }) {
   useEffect(() => {
     try { localStorage.setItem('ks:last', path); } catch {}
   }, [path]);
+
+  useEffect(() => {
+    if (ready && role.guest && !path.startsWith(GUEST_HOME)) router.replace(GUEST_HOME);
+  }, [ready, role.guest, path, router]);
 
   if (!isConfigured) {
     return (
@@ -95,7 +108,7 @@ export default function Shell({ children }) {
     );
   }
 
-  if (!ready) return <div className="loading">Завантаження…</div>;
+  if (!ready || (role.guest && !path.startsWith(GUEST_HOME))) return <div className="loading">Завантаження…</div>;
 
   return (
     <div className="shell">
@@ -103,17 +116,17 @@ export default function Shell({ children }) {
         <Link href="/" className="logo"><b>KS</b><i>design</i></Link>
         <div className="nav-label">[ Робота ]</div>
         <nav className="nav" aria-label="Робота">
-          {WORK.map((i) => <NavItem key={i.href} item={i} path={path} />)}
+          {(role.guest ? WORK.filter((i) => i.href === GUEST_HOME) : WORK).map((i) => <NavItem key={i.href} item={i} path={path} />)}
         </nav>
-        <div className="nav-label">[ Особисте ]</div>
-        <nav className="nav" aria-label="Особисте">
+        {role.guest ? null : <div className="nav-label">[ Особисте ]</div>}
+        {role.guest ? null : <nav className="nav" aria-label="Особисте">
           {PERSONAL.map((i) => (i.children ? <NavGroup key={i.label} item={i} path={path} /> : <NavItem key={i.label} item={i} path={path} />))}
-        </nav>
+        </nav>}
         <button type="button" className="logout" onClick={() => supabase.auth.signOut()}>
           <Icon.logout /> Вийти
         </button>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main"><RoleContext.Provider value={role}>{children}</RoleContext.Provider></main>
     </div>
   );
 }

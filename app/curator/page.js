@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Shell from '@/components/Shell';
+import Shell, { useRole } from '@/components/Shell';
 import Banner from '@/components/Banner';
 import Modal from '@/components/Modal';
 import { Icon } from '@/components/Icons';
@@ -18,6 +18,12 @@ const EMPTY_P = { name: '', status: 'Думає', est_start: '', tariff: '', com
 const left = (s) => Math.max(Number(s.price || 0) - Number(s.paid || 0), 0);
 
 export default function CuratorPage() {
+  return <Shell><Curator /></Shell>;
+}
+
+// Даша (guest) sees everything here, can add and update potential students, but can't change students' data.
+function Curator() {
+  const { guest, owner } = useRole();
   const students = useRows('students', (q) => q.order('joined', { ascending: false, nullsFirst: false }));
   const prospects = useRows('prospects', (q) => q.order('est_start', { nullsFirst: false }));
   const [filter, setFilter] = useState('active');
@@ -47,7 +53,7 @@ export default function CuratorPage() {
     if (ok) setEditS(null);
   }
   async function saveP(f) {
-    const ok = await prospects.save(f);
+    const ok = await prospects.save(guest && !f.id ? { ...f, user_id: owner } : f);
     if (ok) setEditP(null);
   }
   async function convert(p) {
@@ -57,7 +63,7 @@ export default function CuratorPage() {
   }
 
   return (
-    <Shell>
+    <>
       <Banner crumb="Робота // Кураторство" title="Кураторство" serif="Даша" />
       <SetupNotice show={students.needsSetup} />
 
@@ -76,7 +82,7 @@ export default function CuratorPage() {
           </div>
           <div className="row">
             <input className="field" style={{ width: 220 }} placeholder="Пошук: ім’я, точка А…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Пошук учениць" />
-            <button type="button" className="btn" onClick={() => setEditS({ ...EMPTY_S, joined: today() })}><Icon.plus /> Додати ученицю</button>
+            {guest ? null : <button type="button" className="btn" onClick={() => setEditS({ ...EMPTY_S, joined: today() })}><Icon.plus /> Додати ученицю</button>}
           </div>
         </div>
         <div className="table-wrap">
@@ -86,7 +92,7 @@ export default function CuratorPage() {
               {shown.map((s) => {
                 const pct = s.price ? (Number(s.paid || 0) / Number(s.price)) * 100 : 0;
                 return (
-                  <tr key={s.id} className="clickable" onClick={() => setEditS(toForm(s, EMPTY_S))}
+                  <tr key={s.id} className={guest ? '' : 'clickable'} onClick={() => !guest && setEditS(toForm(s, EMPTY_S))}
                     style={s.end_date && diffDays(s.end_date) < 0 && !['Завершила', 'Пішла'].includes(s.status) ? { boxShadow: 'inset 2px 0 0 var(--red)' } : undefined}>
                     <td style={{ fontWeight: 500 }}>{s.name}</td>
                     <td>{dmy(s.joined) || '—'}</td>
@@ -104,7 +110,7 @@ export default function CuratorPage() {
                     </td>
                     <td style={{ textTransform: 'none', maxWidth: 260 }}>{s.point_a || '—'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <select className="status-select" value={s.status} onChange={(e) => students.patch(s.id, { status: e.target.value })} aria-label={`Статус: ${s.name}`}>
+                      <select className="status-select" disabled={guest} value={s.status} onChange={(e) => students.patch(s.id, { status: e.target.value })} aria-label={`Статус: ${s.name}`}>
                         {STATUSES.map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </td>
@@ -150,7 +156,7 @@ export default function CuratorPage() {
                   <td>{p.tariff || '—'}</td>
                   <td style={{ textTransform: 'none', maxWidth: 320 }}>{p.comment || '—'}</td>
                   <td onClick={(e) => e.stopPropagation()} style={{ textAlign: 'right' }}>
-                    {p.status !== 'Зайшла' && p.status !== 'Відмова' ? <button type="button" className="btn ghost" onClick={() => convert(p)}>Зайшла →</button> : null}
+                    {!guest && p.status !== 'Зайшла' && p.status !== 'Відмова' ? <button type="button" className="btn ghost" onClick={() => convert(p)}>Зайшла →</button> : null}
                   </td>
                 </tr>
               ))}
@@ -167,10 +173,10 @@ export default function CuratorPage() {
       ) : null}
       {editP ? (
         <Modal title={editP.id ? editP.name : 'Потенційна учениця'} onClose={() => setEditP(null)}>
-          <ProspectForm p={editP} onSave={saveP} onDelete={editP.id ? async () => { if (await prospects.remove(editP.id)) setEditP(null); } : null} />
+          <ProspectForm p={editP} onSave={saveP} onDelete={editP.id && !guest ? async () => { if (await prospects.remove(editP.id)) setEditP(null); } : null} />
         </Modal>
       ) : null}
-    </Shell>
+    </>
   );
 }
 
