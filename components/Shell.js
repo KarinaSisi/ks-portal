@@ -1,0 +1,100 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { supabase, isConfigured } from '@/lib/supabase';
+import { Icon } from './Icons';
+
+const WORK = [
+  { href: '/lidgen', label: 'Лідген', icon: 'mail' },
+  { href: '/clients', label: 'Клієнти [ сайти ]', icon: 'users' },
+  { href: '/soon/curator', label: 'Кураторство [ Даша ]', icon: 'userPlus' },
+  { href: '/soon/course', label: 'Моє навчання [ план ]', icon: 'mic' },
+  { href: '/soon/behance', label: 'Behance', icon: 'behance' },
+  { href: '/soon/linkedin', label: 'LinkedIn', icon: 'linkedin' },
+  { href: '/soon/dribbble', label: 'Dribbble', icon: 'dribbble' },
+  { href: '/soon/pinterest', label: 'Pinterest', icon: 'pinterest' },
+  { href: '/soon/site', label: 'Мій сайт', icon: 'monitor', disabled: true },
+  { href: '/soon/consult', label: 'Консультації', icon: 'users', disabled: true },
+  { href: '/soon/guide', label: 'Гайд', icon: 'doc', disabled: true }
+];
+
+const PERSONAL = [
+  { href: '/soon/today', label: 'Сьогодні', icon: 'sun' },
+  { href: '/soon/goal', label: 'Ціль: 5K', icon: 'target' },
+  { href: '/instagram/plan', label: 'Instagram', icon: 'mic', match: '/instagram' },
+  { href: '/instagram/plan', label: 'Контент - план', sub: true },
+  { href: '/instagram/ideas', label: 'Банк ідей', sub: true },
+  { href: '/soon/storytelling', label: 'Сторітеллінг', sub: true },
+  { href: '/soon/ig-stats', label: 'Статистика', sub: true },
+  { href: '/soon/threads', label: 'Threads', icon: 'at' },
+  { href: '/soon/finance', label: 'Фінанси', icon: 'wallet' }
+];
+
+function NavItem({ item, path }) {
+  const active = item.match ? path.startsWith(item.match) : item.sub ? path === item.href : path.startsWith(item.href);
+  const cls = [item.sub ? 'sub' : '', active ? 'active' : '', item.disabled ? 'disabled' : ''].join(' ');
+  const I = item.icon ? Icon[item.icon] : null;
+  return (
+    <Link href={item.href} className={cls} aria-current={active ? 'page' : undefined}>
+      {I ? <I /> : null}
+      <span>{item.label}</span>
+    </Link>
+  );
+}
+
+export default function Shell({ children }) {
+  const path = usePathname();
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!isConfigured) { setReady(true); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace('/login');
+      else setReady(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      if (!session) router.replace('/login');
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [router]);
+
+  useEffect(() => {
+    try { localStorage.setItem('ks:last', path); } catch {}
+  }, [path]);
+
+  if (!isConfigured) {
+    return (
+      <div className="center-page">
+        <div className="login">
+          <p className="card-title">Портал ще не підключено до бази</p>
+          <p className="muted2">Додай NEXT_PUBLIC_SUPABASE_URL і NEXT_PUBLIC_SUPABASE_ANON_KEY у налаштуваннях Vercel (Environment Variables) і перезапусти деплой.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!ready) return <div className="loading">Завантаження…</div>;
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <Link href="/" className="logo"><b>KS</b><i>design</i></Link>
+        <div className="nav-label">[ Робота ]</div>
+        <nav className="nav" aria-label="Робота">
+          {WORK.map((i) => <NavItem key={i.href} item={i} path={path} />)}
+        </nav>
+        <div className="nav-label">[ Особисте ]</div>
+        <nav className="nav" aria-label="Особисте">
+          {PERSONAL.map((i) => <NavItem key={i.label} item={i} path={path} />)}
+        </nav>
+        <button type="button" className="logout" onClick={() => supabase.auth.signOut()}>
+          <Icon.logout /> Вийти
+        </button>
+      </aside>
+      <main className="main">{children}</main>
+    </div>
+  );
+}

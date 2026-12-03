@@ -1,0 +1,9 @@
+{
+  "name": "KS design — портал",
+  "short_name": "KS portal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0C0C0F",
+  "theme_color": "#0C0C0F",
+  "icons": []
+}
