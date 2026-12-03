@@ -31,7 +31,7 @@ input[type='date'] { color-scheme: dark; }
 /* ---------- Shell ---------- */
 .shell { display: flex; min-height: 100vh; }
 .sidebar {
-  width: 215px; flex: none; padding: 30px 16px 40px 32px; border-right: 1px solid var(--line);
+  width: 260px; flex: none; padding: 30px 20px 40px 32px; border-right: 1px solid var(--line);
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
 }
 .logo { display: flex; align-items: baseline; gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 20px; text-decoration: none; }
@@ -42,6 +42,7 @@ input[type='date'] { color-scheme: dark; }
 .nav a {
   display: flex; align-items: center; gap: 12px; padding: 0 10px; min-height: 27px; border-radius: 2px;
   font-family: var(--sans); font-size: 12px; letter-spacing: -0.05em; text-decoration: none; color: var(--white);
+  white-space: nowrap;
 }
 .nav a:hover { background: rgba(255, 255, 255, 0.06); }
 .nav a.active { background: var(--white); color: var(--bg); }
@@ -171,3 +172,16 @@ select.field { padding-right: 6px; }
   .week { gap: 4px; }
   .table-wrap { overflow-x: auto; }
 }
+
+/* ---------- Agreements (editable list) ---------- */
+.agreements { background: var(--field); padding: 14px 14px 10px; border-radius: 2px; }
+.agreements ul { margin: 10px 0 4px; padding-left: 18px; }
+.agreements li { font-size: 12px; line-height: 1.6; }
+.agreements input {
+  width: 100%; background: none; border: 0; outline: none; color: var(--white);
+  font: inherit; padding: 2px 0;
+}
+.agreements input::placeholder { color: var(--gray); }
+.agreements input:focus { border-bottom: 1px solid var(--line); }
+.agreements-add { background: none; border: 0; color: var(--gray); font-family: var(--work); font-size: 11px; padding: 4px 0; cursor: pointer; }
+.agreements-add:hover { color: var(--white); }

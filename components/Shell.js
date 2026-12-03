@@ -23,17 +23,36 @@ const WORK = [
 const PERSONAL = [
   { href: '/soon/today', label: 'Сьогодні', icon: 'sun' },
   { href: '/soon/goal', label: 'Ціль: 5K', icon: 'target' },
-  { href: '/instagram/plan', label: 'Instagram', icon: 'mic', match: '/instagram' },
-  { href: '/instagram/plan', label: 'Контент - план', sub: true },
-  { href: '/instagram/ideas', label: 'Банк ідей', sub: true },
-  { href: '/soon/storytelling', label: 'Сторітеллінг', sub: true },
-  { href: '/soon/ig-stats', label: 'Статистика', sub: true },
+  {
+    href: '/instagram/plan', label: 'Instagram', icon: 'mic', match: ['/instagram', '/soon/storytelling', '/soon/ig-stats'],
+    children: [
+      { href: '/instagram/plan', label: 'Контент - план' },
+      { href: '/instagram/ideas', label: 'Банк ідей' },
+      { href: '/soon/storytelling', label: 'Сторітеллінг' },
+      { href: '/soon/ig-stats', label: 'Статистика' }
+    ]
+  },
   { href: '/soon/threads', label: 'Threads', icon: 'at' },
   { href: '/soon/finance', label: 'Фінанси', icon: 'wallet' }
 ];
 
-function NavItem({ item, path }) {
-  const active = item.match ? path.startsWith(item.match) : item.sub ? path === item.href : path.startsWith(item.href);
+function inGroup(item, path) {
+  return (item.match || []).some((m) => path.startsWith(m));
+}
+
+// A section with sub-pages: its sub-items show only while you're inside that section.
+function NavGroup({ item, path }) {
+  const inside = inGroup(item, path);
+  return (
+    <>
+      <NavItem item={item} path={path} active={inside} />
+      {inside ? item.children.map((c) => <NavItem key={c.href} item={{ ...c, sub: true }} path={path} />) : null}
+    </>
+  );
+}
+
+function NavItem({ item, path, active: forced }) {
+  const active = forced ?? (item.sub ? path === item.href : path.startsWith(item.href));
   const cls = [item.sub ? 'sub' : '', active ? 'active' : '', item.disabled ? 'disabled' : ''].join(' ');
   const I = item.icon ? Icon[item.icon] : null;
   return (
@@ -88,7 +107,7 @@ export default function Shell({ children }) {
         </nav>
         <div className="nav-label">[ Особисте ]</div>
         <nav className="nav" aria-label="Особисте">
-          {PERSONAL.map((i) => <NavItem key={i.label} item={i} path={path} />)}
+          {PERSONAL.map((i) => (i.children ? <NavGroup key={i.label} item={i} path={path} /> : <NavItem key={i.label} item={i} path={path} />))}
         </nav>
         <button type="button" className="logout" onClick={() => supabase.auth.signOut()}>
           <Icon.logout /> Вийти

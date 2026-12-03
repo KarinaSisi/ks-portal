@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Shell from '@/components/Shell';
 import Banner from '@/components/Banner';
+import Agreements from '@/components/Agreements';
 import Modal from '@/components/Modal';
 import TaskRow from '@/components/TaskRow';
 import { Icon } from '@/components/Icons';
@@ -89,7 +90,7 @@ export default function ClientPage() {
   }
 
   async function saveNotes() {
-    await patchProject(notes);
+    await patchProject({ notes: notes.notes });
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
@@ -119,7 +120,6 @@ export default function ClientPage() {
     if (archived) router.push('/clients');
   }
 
-  const agreementLines = notes.agreements.split('\n').map((s) => s.trim()).filter(Boolean);
 
   return (
     <Shell>
@@ -210,17 +210,7 @@ export default function ClientPage() {
 
           {tab === 'notes' ? (
             <>
-              <div style={{ background: 'var(--field)', padding: 14, borderRadius: 2 }}>
-                <span className="mono-label">[ Домовленості ]</span>
-                {agreementLines.length ? (
-                  <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.6 }}>
-                    {agreementLines.map((l, i) => <li key={i}>{l}</li>)}
-                  </ul>
-                ) : <p className="muted" style={{ margin: '8px 0 0' }}>Ще немає — допиши нижче, кожна з нового рядка.</p>}
-              </div>
-              <label className="lbl">Домовленості (кожна з нового рядка)
-                <textarea className="field" rows={3} value={notes.agreements} onChange={(e) => setNotes({ ...notes, agreements: e.target.value })} />
-              </label>
+              <Agreements value={notes.agreements} onSave={(v) => { setNotes((n) => ({ ...n, agreements: v })); patchProject({ agreements: v }); }} />
               <label className="lbl">Нотатки
                 <textarea className="field" rows={6} value={notes.notes} onChange={(e) => setNotes({ ...notes, notes: e.target.value })} />
               </label>
