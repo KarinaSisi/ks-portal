@@ -47,6 +47,8 @@ const PERSONAL = [
 const RoleContext = createContext({ guest: false, owner: null });
 export const useRole = () => useContext(RoleContext);
 const GUEST_HOME = '/curator';
+// Remembered across page switches, so moving between sections doesn't show the loading screen again.
+let cachedRole = null;
 
 function inGroup(item, path) {
   return (item.match || []).some((m) => path.startsWith(m));
@@ -78,20 +80,22 @@ function NavItem({ item, path, active: forced }) {
 export default function Shell({ children }) {
   const path = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(false);
-  const [role, setRole] = useState({ guest: false, owner: null });
+  const [ready, setReady] = useState(!!cachedRole);
+  const [role, setRole] = useState(cachedRole || { guest: false, owner: null });
 
   useEffect(() => {
     if (!isConfigured) { setReady(true); return; }
     supabase.auth.getSession().then(async ({ data }) => {
-      if (!data.session) { router.replace('/login'); return; }
+      if (!data.session) { cachedRole = null; router.replace('/login'); return; }
+      if (cachedRole) return; // already checked on an earlier page
       // A row in curator_members means this account was invited to view someone's curator section.
       const { data: link } = await supabase.from('curator_members').select('owner').eq('member', data.session.user.id).limit(1).maybeSingle();
-      setRole(link ? { guest: true, owner: link.owner } : { guest: false, owner: data.session.user.id });
+      cachedRole = link ? { guest: true, owner: link.owner } : { guest: false, owner: data.session.user.id };
+      setRole(cachedRole);
       setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      if (!session) router.replace('/login');
+      if (!session) { cachedRole = null; router.replace('/login'); }
     });
     return () => sub.subscription.unsubscribe();
   }, [router]);
