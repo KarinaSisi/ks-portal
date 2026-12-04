@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icons';
 import { SetupNotice, Stat, Check } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useRows } from '@/lib/rows';
+import { money } from '@/lib/money';
 import { today, addDays, startOfWeek, weekDays, WD, dm, parse } from '@/lib/dates';
 
 const TAGS = ['Клієнти', 'Лідген', 'Контент', 'Кураторство', 'Навчання', 'Курс', 'Особисте', 'Спорт'];
@@ -24,15 +25,16 @@ export default function TodayPage() {
   const [weekStart, setWeekStart] = useState(startOfWeek());
   const [f, setF] = useState(EMPTY);
   const tasks = useRows('day_tasks', (q) => q.gte('day', addDays(weekStart, -60)).order('time_from', { nullsFirst: false }), [weekStart]);
-  const [auto, setAuto] = useState({ project: [], content: [], leads: [], steps: [], projects: {} });
+  const [auto, setAuto] = useState({ project: [], content: [], leads: [], steps: [], subs: [], projects: {} });
 
   const loadAuto = useCallback(async () => {
-    const [pt, pr, ci, ld, gs] = await Promise.all([
+    const [pt, pr, ci, ld, gs, sb] = await Promise.all([
       supabase.from('project_tasks').select('*').eq('done', false).lte('due', day),
       supabase.from('projects').select('id,name,archived'),
       supabase.from('content_items').select('*').eq('publish_date', day).neq('stage', 'published'),
       supabase.from('leads').select('*').lte('next_contact', day).not('status', 'in', '("Оплата","Втрачено")'),
-      supabase.from('goal_steps').select('*').eq('level', 'day').eq('period', day)
+      supabase.from('goal_steps').select('*').eq('level', 'day').eq('period', day),
+      supabase.from('subscriptions').select('*').eq('active', true).lte('next_date', day)
     ]);
     const projects = Object.fromEntries((pr.data || []).map((p) => [p.id, p]));
     setAuto({
@@ -40,6 +42,7 @@ export default function TodayPage() {
       content: ci.data || [],
       leads: ld.data || [],
       steps: gs.data || [],
+      subs: sb.data || [],
       projects
     });
   }, [day]);
@@ -50,7 +53,7 @@ export default function TodayPage() {
     .sort((a, b) => (toMin(a.time_from) ?? 9999) - (toMin(b.time_from) ?? 9999) || PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]), [tasks.rows, day]);
   const leftover = day === t0 ? tasks.rows.filter((t) => t.day < t0 && !t.done) : [];
 
-  const autoCount = auto.project.length + auto.content.length + auto.leads.length + auto.steps.length;
+  const autoCount = auto.project.length + auto.content.length + auto.leads.length + auto.steps.length + auto.subs.length;
   const planned = mine.reduce((s, t) => {
     const a = toMin(t.time_from), b = toMin(t.time_to);
     return a != null && b != null && b > a ? s + (b - a) : s;
@@ -213,6 +216,14 @@ export default function TodayPage() {
             <span style={{ fontSize: 13 }}>Написати: {l.client}</span>
             <span className={`mono-label${l.next_contact < day ? ' red' : ''}`}>{l.next_contact < day ? `Мала бути ${dm(l.next_contact)}` : 'Контакт сьогодні'}</span>
             <Link href="/lidgen" className="tag">Лідген</Link>
+          </div>
+        ))}
+        {auto.subs.map((x) => (
+          <div key={x.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+            <span />
+            <span style={{ fontSize: 13 }}>Списання підписки: {x.name} — {money(x.amount, x.currency)}</span>
+            <span className={`mono-label${x.next_date < day ? ' red' : ''}`}>{x.next_date < day ? `було ${dm(x.next_date)}` : 'сьогодні'}</span>
+            <Link href="/finance" className="tag">Фінанси</Link>
           </div>
         ))}
         {!autoCount ? <div className="empty">На цей день нічого не підтягнулось</div> : null}

@@ -219,3 +219,4 @@ select.field { padding-right: 6px; }
 .copy-btn:hover .copy-arrow { background: #2a2b30; }
 .icon-btn.icon-btn-lg { width: 34px; height: 34px; }
 .stat.plain::after { display: none; }
+.bar.over > span { background: var(--red); }
