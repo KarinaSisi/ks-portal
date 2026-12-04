@@ -4,12 +4,16 @@ import { createClient } from '@supabase/supabase-js';
 // Runs on the server so the Instagram token never leaves Supabase + this function.
 export const dynamic = 'force-dynamic';
 
+// Two kinds of tokens: Instagram Login (starts with «IG…», host graph.instagram.com)
+// and the newer Unified login (host graph.facebook.com, account id from /me/assigned_instagram_accounts).
 const IG = 'https://graph.instagram.com';
+const FB = 'https://graph.facebook.com/v23.0';
+let HOST = IG;
 const DAY = 864e5;
 
 async function ig(path, token) {
   const sep = path.includes('?') ? '&' : '?';
-  const res = await fetch(`${IG}${path}${sep}access_token=${encodeURIComponent(token)}`, { cache: 'no-store' });
+  const res = await fetch(`${HOST}${path}${sep}access_token=${encodeURIComponent(token)}`, { cache: 'no-store' });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.error) {
     const e = new Error(body.error?.message || `Instagram відповів ${res.status}`);
@@ -31,11 +35,11 @@ async function mediaInsights(m, token) {
   return {};
 }
 
-async function accountTotal(metric, token) {
+async function accountTotal(metric, token, me = 'me') {
   const until = Math.floor(Date.now() / 1000);
   const since = until - 7 * 86400;
   try {
-    const r = await ig(`/me/insights?metric=${metric}&period=day&metric_type=total_value&since=${since}&until=${until}`, token);
+    const r = await ig(`/${me}/insights?metric=${metric}&period=day&metric_type=total_value&since=${since}&until=${until}`, token);
     return r.data?.[0]?.total_value?.value ?? null;
   } catch {
     return null;
@@ -61,8 +65,15 @@ export async function POST(req) {
 
   let token = integ.token;
   try {
-    // Long-lived tokens live 60 days; refresh weekly so it never runs out while you use the portal.
-    if (Date.now() - new Date(integ.refreshed_at).getTime() > 7 * DAY) {
+    HOST = token.startsWith('IG') ? IG : FB;
+    let meId = 'me';
+    if (HOST === FB) {
+      const acc = await ig('/me/assigned_instagram_accounts', token);
+      meId = acc.data?.[0]?.id;
+      if (!meId) throw new Error('Токен не бачить жодного Instagram-акаунта — перевір, що додала свій акаунт у кроці «Add account»');
+    }
+    // Instagram Login tokens live 60 days; refresh weekly so it never runs out while you use the portal.
+    if (HOST === IG && Date.now() - new Date(integ.refreshed_at).getTime() > 7 * DAY) {
       try {
         const r = await ig(`/refresh_access_token?grant_type=ig_refresh_token`, token);
         if (r.access_token) {
@@ -72,8 +83,8 @@ export async function POST(req) {
       } catch { /* keep the old token; the calls below will say if it's dead */ }
     }
 
-    const me = await ig('/me?fields=user_id,username,followers_count,media_count', token);
-    const media = (await ig('/me/media?fields=id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count&limit=40', token)).data || [];
+    const me = await ig(`/${meId}?fields=${HOST === IG ? 'user_id,' : ''}username,followers_count,media_count`, token);
+    const media = (await ig(`/${meId}/media?fields=id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count&limit=40`, token)).data || [];
 
     const insights = [];
     for (let i = 0; i < media.length; i += 8) {
@@ -104,7 +115,7 @@ export async function POST(req) {
     }
 
     const [reach, views, profileViews, engaged] = await Promise.all(
-      ['reach', 'views', 'profile_views', 'accounts_engaged'].map((m) => accountTotal(m, token))
+      ['reach', 'views', 'profile_views', 'accounts_engaged'].map((m) => accountTotal(m, token, meId))
     );
     await sb.from('ig_stats').delete().eq('day', day).eq('auto', true);
     const { error: sErr } = await sb.from('ig_stats').insert({

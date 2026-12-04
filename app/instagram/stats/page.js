@@ -313,15 +313,14 @@ function ConnectCard({ onConnect }) {
       </div>
       {open ? (
         <ol className="muted2" style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.7 }}>
-          <li>Зайди на developers.facebook.com → My Apps → Create App.</li>
-          <li>Обери сценарій для Instagram (керування контентом / повідомленнями в Instagram) і створи застосунок.</li>
-          <li>У меню застосунку: Instagram → API setup with Instagram login.</li>
-          <li>У кроці «Generate access tokens» додай свій акаунт і натисни Generate token, увійди в Instagram.</li>
-          <li>Скопіюй токен і встав нижче. Він діє 60 днів, портал сам його продовжує, поки ти заходиш сюди хоч раз на кілька тижнів.</li>
+          <li>developers.facebook.com → Мої застосунки → KS portal → Сценарії використання → Instagram → Налаштувати.</li>
+          <li>Відкрий «API setup with Unified login». У кроці 1 — Create new configuration → Use this configuration, посилання: https://ks-portal-phi.vercel.app → Save.</li>
+          <li>У кроці 2 — Add account, додай свій Instagram як тестувальника. Прийми запрошення: instagram.com → Налаштування → Дозволи для вебсайтів → Додатки й сайти → Запрошення тестувальника.</li>
+          <li>Повернись і натисни Generate token, увійди. Токен показується один раз — одразу скопіюй і встав нижче.</li>
         </ol>
       ) : null}
       <form className="addbar" onSubmit={(e) => { e.preventDefault(); if (token.trim()) onConnect(token); }}>
-        <input className="field" style={{ flex: 1 }} type="password" autoComplete="off" placeholder="Встав токен Instagram (починається з IG…)" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Токен Instagram" />
+        <input className="field" style={{ flex: 1 }} type="password" autoComplete="off" placeholder="Встав токен Instagram" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Токен Instagram" />
         <button className="btn">Підключити</button>
       </form>
       <span className="muted" style={{ fontSize: 10.5 }}>Токен зберігається тільки в твоїй базі й використовується лише для читання статистики. Не надсилай його нікому в чат.</span>
