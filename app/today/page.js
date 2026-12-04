@@ -183,7 +183,61 @@ export default function TodayPage() {
               <button type="button" className="icon-btn" aria-label={`Видалити: ${t.title}`} onClick={() => tasks.remove(t.id, null)}><Icon.close /></button>
             </div>
           ))}
-          {tasks.loaded && !mine.length ? <div className="empty">На цей день задач немає</div> : null}
+          {tasks.loaded && !mine.length && !autoCount ? <div className="empty">На цей день задач немає</div> : null}
+          {autoCount ? <div className="mono-label" style={{ marginTop: 14 }}>[ З порталу // дедлайни, публікації, ліди, кроки цілі, суботні справи ]</div> : null}
+          {auto.steps.map((s) => (
+            <div key={s.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto' }}>
+              <Check on={s.done} onClick={() => toggleStep(s)} label={`Крок цілі: ${s.title}`} />
+              <span style={{ fontSize: 13, textDecoration: s.done ? 'line-through' : 'none' }}>{s.title}</span>
+              <Link href="/goal" className="tag">Ціль</Link>
+            </div>
+          ))}
+          {auto.project.map((t) => (
+            <div key={t.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+              <Check on={false} onClick={() => toggleProjectTask(t)} label={`Зроблено: ${t.title}`} />
+              <span style={{ fontSize: 13 }}>{t.title}</span>
+              <span className={`mono-label${t.due < day ? ' red' : ''}`}>{t.due < day ? `Прострочено // ${dm(t.due)}` : 'Дедлайн сьогодні'}</span>
+              <Link href={`/clients/${t.project_id}`} className="tag">{auto.projects[t.project_id]?.name}</Link>
+            </div>
+          ))}
+          {auto.content.map((c) => (
+            <div key={c.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+              <Check on={false} onClick={() => publish(c)} label={`Опубліковано: ${c.title}`} />
+              <span style={{ fontSize: 13 }}>{c.title}</span>
+              <span className="mono-label">{c.publish_time ? `Публікація о ${c.publish_time}` : 'Публікація сьогодні'}</span>
+              <Link href={c.platform === 'threads' ? '/threads' : c.platform === 'stories' ? '/instagram/stories' : '/instagram/plan'} className="tag">{c.platform === 'threads' ? 'Threads' : c.platform === 'stories' ? 'Сторіс' : c.format}</Link>
+            </div>
+          ))}
+          {auto.leads.map((l) => (
+            <div key={l.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+              <span />
+              <span style={{ fontSize: 13 }}>Написати: {l.client}</span>
+              <span className={`mono-label${l.next_contact < day ? ' red' : ''}`}>{l.next_contact < day ? `Мала бути ${dm(l.next_contact)}` : 'Контакт сьогодні'}</span>
+              <Link href="/lidgen" className="tag">Лідген</Link>
+            </div>
+          ))}
+          {auto.weekly.map((w) => (
+            <div key={w.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+              {w.id === 'report'
+                ? <Check on={false} onClick={() => reportSent()} label="Звіт надіслано" />
+                : <span />}
+              <span style={{ fontSize: 13 }}>
+                {w.id === 'stats'
+                  ? <>Внести статистику: {w.links.map(([k, l], i) => <span key={k}>{i ? ', ' : ''}<Link href={`/portfolio/${k}`} style={{ textDecoration: 'underline' }}>{l}</Link></span>)}</>
+                  : w.title}
+              </span>
+              <span className={`mono-label${day > addDays(startOfWeek(day), 5) ? ' red' : ''}`}>{day > addDays(startOfWeek(day), 5) ? 'з суботи' : 'щосуботи'}</span>
+              <Link href={w.href} className="tag">{w.id === 'report' ? 'Скласти звіт' : 'Відкрити'}</Link>
+            </div>
+          ))}
+          {auto.subs.map((x) => (
+            <div key={x.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+              <span />
+              <span style={{ fontSize: 13 }}>Списання підписки: {x.name} — {money(x.amount, x.currency)}</span>
+              <span className={`mono-label${x.next_date < day ? ' red' : ''}`}>{x.next_date < day ? `було ${dm(x.next_date)}` : 'сьогодні'}</span>
+              <Link href="/finance" className="tag">Фінанси</Link>
+            </div>
+          ))}
         </div>
 
         {leftover.length ? (
@@ -203,67 +257,6 @@ export default function TodayPage() {
         ) : null}
       </section>
 
-      <section className="card">
-        <div className="between" style={{ marginBottom: 6 }}>
-          <h2 className="card-title">Підтягнулось з порталу</h2>
-          <span className="mono-label">[ Дедлайни, публікації, ліди, кроки цілі ]</span>
-        </div>
-
-        {auto.steps.map((s) => (
-          <div key={s.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto' }}>
-            <Check on={s.done} onClick={() => toggleStep(s)} label={`Крок цілі: ${s.title}`} />
-            <span style={{ fontSize: 13, textDecoration: s.done ? 'line-through' : 'none' }}>{s.title}</span>
-            <Link href="/goal" className="tag">Ціль</Link>
-          </div>
-        ))}
-        {auto.project.map((t) => (
-          <div key={t.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
-            <Check on={false} onClick={() => toggleProjectTask(t)} label={`Зроблено: ${t.title}`} />
-            <span style={{ fontSize: 13 }}>{t.title}</span>
-            <span className={`mono-label${t.due < day ? ' red' : ''}`}>{t.due < day ? `Прострочено // ${dm(t.due)}` : 'Дедлайн сьогодні'}</span>
-            <Link href={`/clients/${t.project_id}`} className="tag">{auto.projects[t.project_id]?.name}</Link>
-          </div>
-        ))}
-        {auto.content.map((c) => (
-          <div key={c.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
-            <Check on={false} onClick={() => publish(c)} label={`Опубліковано: ${c.title}`} />
-            <span style={{ fontSize: 13 }}>{c.title}</span>
-            <span className="mono-label">{c.publish_time ? `Публікація о ${c.publish_time}` : 'Публікація сьогодні'}</span>
-            <Link href={c.platform === 'threads' ? '/threads' : c.platform === 'stories' ? '/instagram/stories' : '/instagram/plan'} className="tag">{c.platform === 'threads' ? 'Threads' : c.platform === 'stories' ? 'Сторіс' : c.format}</Link>
-          </div>
-        ))}
-        {auto.leads.map((l) => (
-          <div key={l.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
-            <span />
-            <span style={{ fontSize: 13 }}>Написати: {l.client}</span>
-            <span className={`mono-label${l.next_contact < day ? ' red' : ''}`}>{l.next_contact < day ? `Мала бути ${dm(l.next_contact)}` : 'Контакт сьогодні'}</span>
-            <Link href="/lidgen" className="tag">Лідген</Link>
-          </div>
-        ))}
-        {auto.weekly.map((w) => (
-          <div key={w.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
-            {w.id === 'report'
-              ? <Check on={false} onClick={() => reportSent()} label="Звіт надіслано" />
-              : <span />}
-            <span style={{ fontSize: 13 }}>
-              {w.id === 'stats'
-                ? <>Внести статистику: {w.links.map(([k, l], i) => <span key={k}>{i ? ', ' : ''}<Link href={`/portfolio/${k}`} style={{ textDecoration: 'underline' }}>{l}</Link></span>)}</>
-                : w.title}
-            </span>
-            <span className={`mono-label${day > addDays(startOfWeek(day), 5) ? ' red' : ''}`}>{day > addDays(startOfWeek(day), 5) ? 'з суботи' : 'щосуботи'}</span>
-            <Link href={w.href} className="tag">{w.id === 'report' ? 'Скласти звіт' : 'Відкрити'}</Link>
-          </div>
-        ))}
-        {auto.subs.map((x) => (
-          <div key={x.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
-            <span />
-            <span style={{ fontSize: 13 }}>Списання підписки: {x.name} — {money(x.amount, x.currency)}</span>
-            <span className={`mono-label${x.next_date < day ? ' red' : ''}`}>{x.next_date < day ? `було ${dm(x.next_date)}` : 'сьогодні'}</span>
-            <Link href="/finance" className="tag">Фінанси</Link>
-          </div>
-        ))}
-        {!autoCount ? <div className="empty">На цей день нічого не підтягнулось</div> : null}
-      </section>
     </Shell>
   );
 }
