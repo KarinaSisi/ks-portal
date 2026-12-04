@@ -6,6 +6,7 @@ import Shell from '@/components/Shell';
 import Banner from '@/components/Banner';
 import { Icon } from '@/components/Icons';
 import { SetupNotice, Stat, Check } from '@/components/ui';
+import CalendarModal from '@/components/CalendarModal';
 import { supabase } from '@/lib/supabase';
 import { useRows } from '@/lib/rows';
 import { money } from '@/lib/money';
@@ -25,6 +26,7 @@ export default function TodayPage() {
   const [day, setDay] = useState(t0);
   const [weekStart, setWeekStart] = useState(startOfWeek());
   const [f, setF] = useState(EMPTY);
+  const [calOpen, setCalOpen] = useState(false);
   const tasks = useRows('day_tasks', (q) => q.gte('day', addDays(weekStart, -60)).order('time_from', { nullsFirst: false }), [weekStart]);
   const [auto, setAuto] = useState({ project: [], content: [], leads: [], steps: [], subs: [], weekly: [], projects: {} });
 
@@ -135,6 +137,7 @@ export default function TodayPage() {
             <span className="mono-label">{dm(days[0])} – {dm(days[6])}</span>
             <button type="button" className="icon-btn" aria-label="Наступний тиждень" onClick={() => setWeekStart(addDays(weekStart, 7))}><Icon.chevronR /></button>
             {day !== t0 ? <button type="button" className="btn link" onClick={() => { setDay(t0); setWeekStart(startOfWeek()); }}>До сьогодні</button> : null}
+            <button type="button" className="btn ghost" onClick={() => setCalOpen(true)}>Календар iPhone</button>
           </div>
         </div>
         <div className="week">
@@ -257,6 +260,7 @@ export default function TodayPage() {
         ) : null}
       </section>
 
+      {calOpen ? <CalendarModal onClose={() => setCalOpen(false)} /> : null}
     </Shell>
   );
 }
