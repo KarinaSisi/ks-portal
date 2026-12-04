@@ -1,4 +1,5 @@
 import './globals.css';
+import { AppFrame } from '@/components/Shell';
 
 export const metadata = {
   title: 'KS design — портал',
@@ -22,7 +23,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href={FONTS} />
       </head>
-      <body>{children}</body>
+      <body><AppFrame>{children}</AppFrame></body>
     </html>
   );
 }

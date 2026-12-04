@@ -77,8 +77,21 @@ function NavItem({ item, path, active: forced }) {
   );
 }
 
+// Pages still wrap themselves in <Shell>; the real frame (sidebar + login check) lives once in the root layout,
+// so switching sections never unmounts it.
 export default function Shell({ children }) {
+  return children;
+}
+
+const FRAMELESS = ['/login'];
+
+export function AppFrame({ children }) {
   const path = usePathname();
+  if (FRAMELESS.some((p) => path.startsWith(p))) return children;
+  return <Frame path={path}>{children}</Frame>;
+}
+
+function Frame({ children, path }) {
   const router = useRouter();
   const [ready, setReady] = useState(!!cachedRole);
   const [role, setRole] = useState(cachedRole || { guest: false, owner: null });
