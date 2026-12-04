@@ -63,17 +63,19 @@ input[type='date'] { color-scheme: dark; }
   padding: 0 24px; background: linear-gradient(90deg, #0a0f12 0%, #2b3034 55%, #5f6468 100%);
   background-size: cover; background-position: center;
 }
-.banner.photo { background-color: #ddd; }
+.banner.photo { background-color: #ddd; isolation: isolate; }
+/* On a photo the text inverts against whatever is under it (Figma «Difference»), so it reads on light and dark images */
+.banner.photo h1, .banner.photo .serif, .banner.photo .crumb { mix-blend-mode: difference; }
 .banner .crumb { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-family: var(--work); font-weight: 500; font-size: 9.5px; color: var(--gray); text-transform: uppercase; }
-.banner.photo .crumb { color: #7a7a7a; }
+.banner.photo .crumb { color: #fefefe; opacity: 0.75; }
 .banner h1 {
   margin: 0; font-family: var(--sans); font-weight: 500; font-size: 89px; letter-spacing: -0.1em; line-height: 1.15;
   padding: 0.04em 0.15em 0.08em 0; /* room so the gradient doesn't clip the last letter or the descenders */
   background: linear-gradient(90deg, #ecf3f9 0%, #585858 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.banner.photo h1 { background: linear-gradient(90deg, #111 0%, #444 100%); -webkit-background-clip: text; background-clip: text; }
+.banner.photo h1 { background: linear-gradient(90deg, #fefefe 0%, #9a9a9a 100%); -webkit-background-clip: text; background-clip: text; }
 .banner .serif { font-family: var(--serif); font-style: italic; font-size: 89px; letter-spacing: -0.05em; line-height: 1; color: var(--white); }
-.banner.photo .serif { color: #111; }
+.banner.photo .serif { color: #fefefe; }
 
 /* ---------- Cards & common ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 2px; padding: 20px; }
