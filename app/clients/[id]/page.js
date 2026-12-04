@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import PhotoPicker from '@/components/PhotoPicker';
 import Shell from '@/components/Shell';
 import Banner from '@/components/Banner';
 import Agreements from '@/components/Agreements';
@@ -304,7 +305,7 @@ export default function ClientPage() {
             { k: 'total', label: 'Сума за проєкт', type: 'number', def: p.total },
             { k: 'currency', label: 'Валюта', type: 'select', options: ['USD', 'UAH'], def: p.currency },
             { k: 'due', label: 'Здача', type: 'date', def: p.due || '' },
-            { k: 'cover_url', label: 'Обкладинка (посилання на фото)', type: 'url', def: p.cover_url || '' }
+            { k: 'cover_url', label: 'Обкладинка', type: 'photo', def: p.cover_url || '' }
           ]}
           onSave={async (v) => { await patchProject({ ...v, total: Number(v.total) || 0, due: v.due || null, cover_url: v.cover_url || null }); setModal(''); }} />
       ) : null}
@@ -319,7 +320,9 @@ function FormModal({ title, fields, onSave, onClose }) {
   return (
     <Modal title={title} onClose={onClose}>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
-        {fields.map((f) => (
+        {fields.map((f) => f.type === 'photo' ? (
+          <PhotoPicker key={f.k} label={f.label} value={v[f.k]} onChange={(url) => setV((x) => ({ ...x, [f.k]: url }))} />
+        ) : (
           <label key={f.k} className={f.type === 'textarea' || f.type === 'url' ? 'full' : ''} style={f.type === 'checkbox' ? { flexDirection: 'row', alignItems: 'center', gap: 8 } : undefined}>
             {f.type === 'checkbox' ? <input type="checkbox" checked={!!v[f.k]} onChange={(e) => setV({ ...v, [f.k]: e.target.checked })} /> : null}
             {f.label}

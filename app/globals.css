@@ -212,3 +212,10 @@ select.field { padding-right: 6px; }
 .addbar { display: flex; align-items: center; gap: 8px; background: var(--field); padding: 4px; border-radius: 2px; flex-wrap: wrap; }
 .addbar .field { background: none; }
 @media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } }
+
+/* Template copy button: label + arrow in its own dark square; delete button matches its height */
+.copy-btn { display: inline-flex; align-items: center; gap: 24px; height: 34px; padding: 0 4px 0 14px; background: var(--white); color: var(--bg); border: 0; border-radius: 2px; font-family: var(--sans); font-size: 12px; letter-spacing: -0.04em; white-space: nowrap; }
+.copy-btn .copy-arrow { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; background: var(--bg); color: var(--white); border-radius: 2px; }
+.copy-btn:hover .copy-arrow { background: #2a2b30; }
+.icon-btn.icon-btn-lg { width: 34px; height: 34px; }
+.stat.plain::after { display: none; }

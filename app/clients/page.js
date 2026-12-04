@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import Modal from '@/components/Modal';
+import PhotoPicker from '@/components/PhotoPicker';
 import Shell from '@/components/Shell';
 import Banner from '@/components/Banner';
 import TaskRow from '@/components/TaskRow';
@@ -69,10 +71,11 @@ export default function ClientsPage() {
   const openTasks = tasks.filter((t) => activeIds.has(t.project_id));
   const weekTasks = openTasks.filter((t) => t.due && (day ? t.due === day : (t.due >= weekStart && t.due <= weekEnd) || (!t.done && t.due < weekStart && weekStart <= t0)));
 
-  async function newProject() {
-    const name = prompt('Назва проєкту / клієнта');
-    if (!name) return;
-    const { data, error } = await supabase.from('projects').insert({ name }).select().single();
+  const [creating, setCreating] = useState(false);
+  function newProject() { setCreating(true); }
+  async function createProject(v) {
+    const row = { name: v.name.trim(), site_type: v.site_type || null, total: Number(v.total) || 0, currency: v.currency, due: v.due || null, cover_url: v.cover_url || null };
+    const { data, error } = await supabase.from('projects').insert(row).select().single();
     if (error) return alert(error.message);
     router.push(`/clients/${data.id}`);
   }
@@ -204,6 +207,25 @@ export default function ClientsPage() {
         ))}
         {loaded && !weekTasks.length ? <div className="empty">На цей період дедлайнів немає</div> : null}
       </section>
+      {creating ? <NewProjectModal onClose={() => setCreating(false)} onSave={createProject} /> : null}
     </Shell>
+  );
+}
+
+function NewProjectModal({ onClose, onSave }) {
+  const [v, setV] = useState({ name: '', site_type: '', total: '', currency: 'USD', due: '', cover_url: '' });
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  return (
+    <Modal title="Новий проєкт" onClose={onClose}>
+      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (v.name.trim()) onSave(v); }}>
+        <label className="full">Назва проєкту / клієнта<input className="field" required autoFocus value={v.name} onChange={set('name')} /></label>
+        <PhotoPicker value={v.cover_url} onChange={(url) => setV((x) => ({ ...x, cover_url: url }))} />
+        <label>Тип сайту<input className="field" placeholder="Лендинг / Багатосторінковий" value={v.site_type} onChange={set('site_type')} /></label>
+        <label>Здача<input className="field" type="date" value={v.due} onChange={set('due')} /></label>
+        <label>Сума за проєкт<input className="field" type="number" min="0" value={v.total} onChange={set('total')} /></label>
+        <label>Валюта<select className="field" value={v.currency} onChange={set('currency')}><option>USD</option><option>UAH</option></select></label>
+        <div className="full" style={{ textAlign: 'right' }}><button className="btn" style={{ height: 32 }}>Створити</button></div>
+      </form>
+    </Modal>
   );
 }

@@ -56,6 +56,15 @@ export default function TodayPage() {
     return a != null && b != null && b > a ? s + (b - a) : s;
   }, 0);
   const done = mine.filter((t) => t.done).length;
+  const autoDone = auto.steps.filter((x) => x.done).length;
+  const total = mine.length + autoCount;
+  const overdue = (day === t0 ? leftover.length : 0) + auto.project.filter((t) => t.due < day).length + auto.leads.filter((l) => l.next_contact < day).length;
+  // Free time left today: from now (or 9:00) until 21:00 minus planned blocks still ahead.
+  const free = day !== t0 ? null : (() => {
+    const now = new Date(); const nowMin = Math.max(now.getHours() * 60 + now.getMinutes(), 9 * 60);
+    const ahead = mine.filter((t) => !t.done && toMin(t.time_to) > nowMin).reduce((s, t) => s + (toMin(t.time_to) - Math.max(toMin(t.time_from) ?? nowMin, nowMin)), 0);
+    return Math.max(21 * 60 - nowMin - ahead, 0);
+  })();
   const highLeft = mine.filter((t) => t.priority === 'high' && !t.done).length;
 
   async function add(e) {
@@ -87,10 +96,10 @@ export default function TodayPage() {
       <SetupNotice show={tasks.needsSetup} />
 
       <div className="grid4">
-        <Stat label="Зроблено" value={`${done}/${mine.length}`} unit="задач" sub={mine.length ? `${Math.round((done / mine.length) * 100)}% дня` : 'Додай перші задачі нижче'} />
+        <Stat label="Усього справ" value={`${done + autoDone}/${total}`} unit="зроблено" sub={total ? `${mine.length} моїх + ${autoCount} з порталу` : 'Додай перші задачі нижче'} />
         <Stat label="Важливе" value={highLeft} unit="лишилось" sub={highLeft ? 'Почни з них' : 'Все важливе закрито'} tone={highLeft ? 'red' : 'green'} />
-        <Stat label="Заплановано" value={`${Math.floor(planned / 60)}:${String(planned % 60).padStart(2, '0')}`} unit="год" sub="за тайм-блоками" />
-        <Stat label="Підтягнулось" value={autoCount} unit="пунктів" sub="дедлайни, контент, ліди, ціль" />
+        <Stat label="Заплановано" value={`${Math.floor(planned / 60)}:${String(planned % 60).padStart(2, '0')}`} unit="год" sub={free == null ? 'за тайм-блоками' : free > 0 ? `вільно до кінця дня ~${Math.floor(free / 60)} год` : 'день розписаний повністю'} />
+        <Stat label="Прострочено" value={overdue} unit={overdue === 1 ? 'справа' : 'справ'} sub={overdue ? 'закрий або перенеси' : 'нічого не горить'} tone={overdue ? 'red' : 'green'} />
       </div>
 
       <section className="card">

@@ -52,10 +52,9 @@ export default function CoursePage() {
       <Banner crumb="Робота // Моє навчання" title="Навчання" serif="план" />
       <SetupNotice show={mods.needsSetup} />
 
-      <div className="grid3">
+      <div className="grid2">
         <Stat label="Готовність курсу" value={`${Math.round(pct)}%`} sub={<Progress pct={pct} />} />
-        <Stat label="Зроблено" value={`${done}/${mods.rows.length}`} unit="блоків" />
-        <Stat label="Лишилось" value={left.length} unit="блоків" sub={left[0] ? `Далі: ${left[0].title}` : mods.rows.length ? 'Курс готовий' : 'Додай блоки курсу нижче'} tone={!left.length && mods.rows.length ? 'green' : ''} />
+        <Stat label="Зроблено" value={`${done}/${mods.rows.length}`} unit="блоків" sub={left[0] ? `Далі: ${left[0].title}` : mods.rows.length ? 'Курс готовий' : 'Додай блоки курсу нижче'} tone={!left.length && mods.rows.length ? 'green' : ''} />
       </div>
 
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

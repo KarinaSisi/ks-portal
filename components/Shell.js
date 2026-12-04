@@ -32,7 +32,14 @@ const PERSONAL = [
       { href: '/instagram/stats', label: 'Статистика' }
     ]
   },
-  { href: '/threads', label: 'Threads', icon: 'at' },
+  {
+    href: '/threads', label: 'Threads', icon: 'at', match: ['/threads'],
+    children: [
+      { href: '/threads', label: 'Пости' },
+      { href: '/threads/ideas', label: 'Банк ідей' },
+      { href: '/threads/stats', label: 'Статистика' }
+    ]
+  },
   { href: '/finance', label: 'Фінанси', icon: 'wallet' }
 ];
 

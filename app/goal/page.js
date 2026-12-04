@@ -36,32 +36,53 @@ export default function GoalPage() {
   const [goalId, setGoalId] = useState('');
   const goal = goals.rows.find((g) => g.id === goalId) || goals.rows[0];
   const steps = useRows('goal_steps', (q) => (goal ? q.eq('goal_id', goal.id) : q.eq('goal_id', '00000000-0000-0000-0000-000000000000')).order('created_at'), [goal?.id]);
-  const [income, setIncome] = useState(0);
+  const [src, setSrc] = useState({ tx: [], pay: [], cur: {}, followers: null, followersDay: null });
   const [editing, setEditing] = useState(null);
   const [month, setMonth] = useState(`${t0.slice(0, 7)}-01`);
   const [week, setWeek] = useState(startOfWeek());
 
-  // Income-based goals count income from «Фінанси» plus paid client payments in $.
+  // Sources for automatic progress: income in $ (Фінанси + paid client payments) and Instagram followers (Статистика).
   useEffect(() => {
-    if (!goal || goal.source !== 'income') return;
-    const from = goal.start_date, to = goal.deadline || '2999-12-31';
     Promise.all([
-      supabase.from('transactions').select('amount,currency').eq('kind', 'income').eq('currency', 'USD').gte('day', from).lte('day', to),
-      supabase.from('payments').select('amount,project_id,paid_at').eq('paid', true).gte('paid_at', from).lte('paid_at', to),
-      supabase.from('projects').select('id,currency')
-    ]).then(([tr, pay, pr]) => {
-      const cur = Object.fromEntries((pr.data || []).map((p) => [p.id, p.currency]));
-      const a = (tr.data || []).reduce((s, x) => s + Number(x.amount), 0);
-      const b = (pay.data || []).filter((p) => (cur[p.project_id] || 'USD') === 'USD').reduce((s, x) => s + Number(x.amount), 0);
-      setIncome(a + b);
-    });
-  }, [goal]);
+      supabase.from('transactions').select('amount,day').eq('kind', 'income').eq('currency', 'USD'),
+      supabase.from('payments').select('amount,project_id,paid_at').eq('paid', true),
+      supabase.from('projects').select('id,currency'),
+      supabase.from('ig_stats').select('followers,day').not('followers', 'is', null).order('day', { ascending: false }).order('created_at', { ascending: false }).limit(1)
+    ]).then(([tr, pay, pr, ig]) => setSrc({
+      tx: tr.data || [], pay: pay.data || [],
+      cur: Object.fromEntries((pr.data || []).map((p) => [p.id, p.currency])),
+      followers: ig.data?.[0]?.followers ?? null, followersDay: ig.data?.[0]?.day ?? null
+    }));
+  }, []);
 
-  const current = goal ? (goal.source === 'income' ? income : Number(goal.current)) : 0;
-  const pct = goal && goal.target ? (current / goal.target) * 100 : 0;
+  const currentOf = (g) => {
+    if (!g) return 0;
+    if (g.source === 'income') {
+      const from = g.start_date, to = g.deadline || '2999-12-31';
+      const a = src.tx.filter((x) => x.day >= from && x.day <= to).reduce((s2, x) => s2 + Number(x.amount), 0);
+      const b = src.pay.filter((p) => p.paid_at >= from && p.paid_at <= to && (src.cur[p.project_id] || 'USD') === 'USD').reduce((s2, x) => s2 + Number(x.amount), 0);
+      return a + b;
+    }
+    if (g.source === 'ig_followers') return src.followers ?? Number(g.current);
+    return Number(g.current);
+  };
+  const baseOf = (g) => (g.start_value != null ? Number(g.start_value) : g.source === 'income' ? 0 : Number(g.current) || 0);
+  // Where you should be by a date if you move evenly from start to deadline — the automatic split into months / weeks.
+  const planAt = (g, date) => {
+    if (!g?.deadline) return null;
+    const total = diffDays(g.deadline, g.start_date), gone = diffDays(date, g.start_date);
+    const f = total > 0 ? Math.min(Math.max(gone / total, 0), 1) : 1;
+    return baseOf(g) + (Number(g.target) - baseOf(g)) * f;
+  };
+  const pctOf = (g) => { const b = baseOf(g), t = Number(g.target); return t - b ? ((currentOf(g) - b) / (t - b)) * 100 : 0; };
+
+  const current = currentOf(goal);
+  const pct = goal ? pctOf(goal) : 0;
   const daysLeft = goal?.deadline ? diffDays(goal.deadline) : null;
   const perWeek = goal && daysLeft > 0 ? Math.max(goal.target - current, 0) / Math.max(daysLeft / 7, 1) : 0;
-  const fmt = (n) => (goal?.unit === '$' ? money(n) : goal?.unit === '₴' ? money(n, 'UAH') : `${Math.round(n)} ${goal?.unit || ''}`);
+  const fmtG = (g, v) => (g?.unit === '$' ? money(v) : g?.unit === '₴' ? money(v, 'UAH') : `${Math.round(v).toLocaleString('uk-UA')} ${g?.unit || ''}`);
+  const fmt = (v) => fmtG(goal, v);
+  const monthEnd = (m) => { const d = parse(m); d.setMonth(d.getMonth() + 1); return addDays(toISO(d), -1); };
 
   const months = goal ? monthsBetween(goal.start_date, goal.deadline || addDays(goal.start_date, 180)) : [];
   const weeks = weeksOfMonth(month);
@@ -72,6 +93,7 @@ export default function GoalPage() {
 
   async function saveGoal(f) {
     const row = { ...f, target: Number(f.target) || 0, current: Number(f.current) || 0, start_date: f.start_date || t0 };
+    if (!f.id) row.start_value = f.source === 'income' ? 0 : f.source === 'ig_followers' ? (src.followers ?? 0) : row.current;
     const ok = await goals.save(row);
     if (ok) setEditing(null);
   }
@@ -97,15 +119,24 @@ export default function GoalPage() {
 
       {goal ? (
         <>
+          {goals.rows.length > 1 ? (
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(goals.rows.length, 4)}, minmax(0, 1fr))`, gap: 10 }}>
+              {goals.rows.map((g) => (
+                <button key={g.id} type="button" onClick={() => setGoalId(g.id)} aria-pressed={g.id === goal.id}
+                  className={`stat${g.id === goal.id ? '' : ' plain'}`} style={{ textAlign: 'left', background: g.id === goal.id ? 'rgba(255,255,255,0.05)' : 'none', color: 'var(--white)', cursor: 'pointer' }}>
+                  <span className="mono-label">[ {g.title} ]</span>
+                  <span className="big">{Math.max(0, Math.round(pctOf(g)))}%<small>{fmtG(g, currentOf(g))} / {fmtG(g, g.target)}</small></span>
+                  <Progress pct={pctOf(g)} />
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           <section className="card handles" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="between" style={{ flexWrap: 'wrap' }}>
               <div className="row" style={{ gap: 14 }}>
                 <h2 className="card-title" style={{ fontSize: 22 }}>{goal.title}</h2>
-                {goals.rows.length > 1 ? (
-                  <select className="status-select" style={{ textTransform: 'none' }} value={goal.id} onChange={(e) => setGoalId(e.target.value)} aria-label="Ціль">
-                    {goals.rows.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
-                  </select>
-                ) : null}
+
               </div>
               <div className="row">
                 <button type="button" className="btn link" onClick={() => setEditing(toForm(goal, EMPTY_GOAL))}>Редагувати</button>
@@ -123,6 +154,8 @@ export default function GoalPage() {
                 <input className="field" type="number" style={{ width: 120 }} defaultValue={goal.current} key={goal.current}
                   onBlur={(e) => { const v = Number(e.target.value); if (v !== Number(goal.current)) goals.patch(goal.id, { current: v }); }} aria-label="Поточне значення" />
               </div>
+            ) : goal.source === 'ig_followers' ? (
+              <span className="mono-label">[ Рахується автоматично: підписники з «Instagram → Статистика»{src.followersDay ? ` на ${dm(src.followersDay)}` : ' — внеси цифри або підключи Instagram'} ]</span>
             ) : <span className="mono-label">[ Рахується автоматично: доходи у $ з «Фінансів» + оплати клієнтів ]</span>}
             {goal.why ? <p className="muted2" style={{ margin: 0, fontSize: 12 }}>Навіщо: {goal.why}</p> : null}
           </section>
@@ -140,6 +173,7 @@ export default function GoalPage() {
               {months.map((m) => (
                 <StepBox key={m} title={`${monthName(m)} ${m.slice(0, 4)}`} sel={month === m} now={m.slice(0, 7) === t0.slice(0, 7)}
                   onSelect={() => { setMonth(m); setWeek(weeksOfMonth(m)[0] <= t0 && t0.slice(0, 7) === m.slice(0, 7) ? startOfWeek() : weeksOfMonth(m)[0]); }}
+                  plan={planAt(goal, monthEnd(m)) != null ? `план на кінець: ${fmt(planAt(goal, monthEnd(m)))}` : ''}
                   items={of('month', m)} steps={steps} level="month" period={m} goalId={goal.id} placeholder="Фокус місяця…" />
               ))}
             </div>
@@ -150,6 +184,7 @@ export default function GoalPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
               {weeks.map((w) => (
                 <StepBox key={w} title={`${dm(w)} – ${dm(addDays(w, 6))}`} sel={week === w} now={w === startOfWeek()}
+                  plan={planAt(goal, addDays(w, 6)) != null ? `+${fmt(Math.max(planAt(goal, addDays(w, 6)) - planAt(goal, addDays(w, -1)), 0))} за тиждень` : ''}
                   onSelect={() => setWeek(w)} items={of('week', w)} steps={steps} level="week" period={w} goalId={goal.id} placeholder="Фокус тижня…" />
               ))}
             </div>
@@ -175,7 +210,7 @@ export default function GoalPage() {
   );
 }
 
-function StepBox({ title, sel, now, onSelect, items, steps, level, period, goalId, placeholder, compact }) {
+function StepBox({ title, sel, now, onSelect, items, steps, level, period, goalId, placeholder, compact, plan }) {
   const [v, setV] = useState('');
   async function add(e) {
     e.preventDefault();
@@ -191,6 +226,7 @@ function StepBox({ title, sel, now, onSelect, items, steps, level, period, goalI
           <span className="mono-label">{items.filter((s) => s.done).length}/{items.length}</span>
         </button>
       ) : <span className="mono-label" style={{ color: now ? 'var(--white)' : undefined }}>{title}</span>}
+      {plan ? <span className="muted" style={{ fontSize: 10.5 }}>{plan}</span> : null}
       {items.map((s) => (
         <div key={s.id} className="row" style={{ gap: 4, alignItems: 'flex-start' }}>
           <Check on={s.done} onClick={() => steps.patch(s.id, { done: !s.done })} label={s.title} />
@@ -215,8 +251,9 @@ function GoalModal({ goal, onSave, onClose, onArchive }) {
         <label>Скільки<input className="field" type="number" min="0" required value={f.target} onChange={set('target')} /></label>
         <label>Одиниця<select className="field" value={f.unit} onChange={set('unit')}><option>$</option><option>₴</option><option>підписників</option><option>клієнтів</option><option>учениць</option><option>шт</option></select></label>
         <label className="full">Як рахувати прогрес
-          <select className="field" value={f.source} onChange={set('source')}>
-            <option value="income">Автоматично з доходів ($ з «Фінансів» + оплати клієнтів)</option>
+          <select className="field" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value, unit: e.target.value === 'ig_followers' ? 'підписників' : e.target.value === 'income' ? '$' : f.unit })}>
+            <option value="income">Автоматично: доходи ($ з «Фінансів» + оплати клієнтів)</option>
+            <option value="ig_followers">Автоматично: підписники Instagram</option>
             <option value="manual">Вручну</option>
           </select>
         </label>

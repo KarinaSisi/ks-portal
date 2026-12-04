@@ -242,13 +242,14 @@ export default function LidgenPage() {
           </div>
         </div>
         {tShown.map((t) => (
-          <div key={t.id} className="list-row" style={{ gridTemplateColumns: '170px minmax(0, 1fr) auto 26px', padding: '14px 0' }}>
+          <div key={t.id} className="list-row" style={{ gridTemplateColumns: '170px minmax(0, 1fr) auto 34px', padding: '14px 0', gap: 10 }}>
             <span style={{ fontFamily: 'var(--sans)', fontSize: 12, letterSpacing: '-0.05em' }}>{t.title}</span>
             <span className="upper" style={{ fontSize: 10.5, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden', maxWidth: 520 }}>{t.body}</span>
-            <button type="button" className="btn" style={{ height: 30, gap: 30 }} onClick={() => copy(t)}>
-              {copied === t.id ? 'Скопійовано' : 'Скопіювати шаблон'} <Icon.arrow />
+            <button type="button" className="copy-btn" onClick={() => copy(t)}>
+              <span>{copied === t.id ? 'Скопійовано ✓' : 'Скопіювати шаблон'}</span>
+              <span className="copy-arrow" aria-hidden="true"><Icon.arrow /></span>
             </button>
-            <button type="button" className="icon-btn" aria-label={`Видалити шаблон ${t.title}`} onClick={() => removeTemplate(t.id)}><Icon.close /></button>
+            <button type="button" className="icon-btn icon-btn-lg" aria-label={`Видалити шаблон ${t.title}`} onClick={() => removeTemplate(t.id)}><Icon.close /></button>
           </div>
         ))}
         {loaded && !tShown.length ? <div className="empty">Шаблонів ще немає</div> : null}
