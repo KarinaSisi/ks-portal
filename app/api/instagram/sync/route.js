@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 const IG = 'https://graph.instagram.com';
 const FB = 'https://graph.facebook.com/v23.0';
 let HOST = IG;
+let insightErr = ''; // first insights error, shown to you so we know what's missing
 const DAY = 864e5;
 
 async function ig(path, token) {
@@ -30,7 +31,7 @@ async function mediaInsights(m, token) {
     try {
       const r = await ig(`/${m.id}/insights?metric=${metrics}`, token);
       return Object.fromEntries((r.data || []).map((x) => [x.name, x.values?.[0]?.value ?? x.total_value?.value ?? null]));
-    } catch { /* try a smaller set */ }
+    } catch (e) { insightErr = insightErr || e.message; }
   }
   return {};
 }
@@ -41,7 +42,8 @@ async function accountTotal(metric, token, me = 'me') {
   try {
     const r = await ig(`/${me}/insights?metric=${metric}&period=day&metric_type=total_value&since=${since}&until=${until}`, token);
     return r.data?.[0]?.total_value?.value ?? null;
-  } catch {
+  } catch (e) {
+    insightErr = insightErr || e.message;
     return null;
   }
 }
@@ -66,6 +68,7 @@ export async function POST(req) {
   let token = integ.token;
   try {
     HOST = token.startsWith('IG') ? IG : FB;
+    insightErr = '';
     let meId = 'me';
     if (HOST === FB) {
       const acc = await ig('/me/assigned_instagram_accounts', token);
@@ -125,7 +128,7 @@ export async function POST(req) {
     if (sErr) throw new Error(sErr.message);
 
     await sb.from('integrations').update({ account: me.username, synced_at: new Date().toISOString(), last_error: null }).eq('provider', 'instagram');
-    return Response.json({ ok: true, username: me.username, followers: me.followers_count, posts: rows.length });
+    return Response.json({ ok: true, username: me.username, followers: me.followers_count, posts: rows.length, insightErr });
   } catch (e) {
     const msg = e.code === 190 ? 'Токен Instagram недійсний або закінчився — згенеруй новий і встав ще раз' : e.message;
     await sb.from('integrations').update({ last_error: msg }).eq('provider', 'instagram');

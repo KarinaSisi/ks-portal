@@ -51,7 +51,7 @@ export default function IgStatsPage() {
       body: JSON.stringify({ day: today() })
     });
     const body = await res.json().catch(() => ({}));
-    setSyncMsg(res.ok ? `Оновлено: ${body.posts} постів` : body.error || 'Не вдалося оновити');
+    setSyncMsg(res.ok ? (body.insightErr ? `Пости є, але статистику Instagram не віддав: ${body.insightErr}` : `Оновлено: ${body.posts} постів`) : body.error || 'Не вдалося оновити');
     await Promise.all([snaps.load(), media.load(), loadInteg()]);
     setSyncing(false);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
