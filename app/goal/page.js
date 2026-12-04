@@ -97,7 +97,7 @@ export default function GoalPage() {
 
       {goal ? (
         <>
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <section className="card handles" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="between" style={{ flexWrap: 'wrap' }}>
               <div className="row" style={{ gap: 14 }}>
                 <h2 className="card-title" style={{ fontSize: 22 }}>{goal.title}</h2>
@@ -184,7 +184,7 @@ function StepBox({ title, sel, now, onSelect, items, steps, level, period, goalI
     setV('');
   }
   return (
-    <div style={{ border: `1px solid ${sel ? 'var(--white)' : 'var(--line)'}`, borderRadius: 2, padding: compact ? 8 : 12, background: now ? 'rgba(255,255,255,0.04)' : 'none', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+    <div className={sel ? 'handles' : undefined} style={{ border: '1px solid var(--line)', borderRadius: 2, padding: compact ? 8 : 12, background: now ? 'rgba(255,255,255,0.04)' : 'none', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
       {onSelect ? (
         <button type="button" onClick={onSelect} className="between" style={{ background: 'none', border: 0, padding: 0, color: 'var(--white)' }} aria-pressed={!!sel}>
           <span className="card-title" style={{ fontSize: 12 }}>{title}</span>

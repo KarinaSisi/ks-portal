@@ -88,7 +88,7 @@ function DayColumn({ label, now, items, rows, onAdd }) {
   const [v, setV] = useState('');
   const [type, setType] = useState(TYPES[0]);
   return (
-    <div style={{ border: '1px solid var(--line)', borderRadius: 2, padding: 8, background: now ? 'rgba(255,255,255,0.04)' : 'none', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, minHeight: 160 }}>
+    <div className={now ? 'handles' : undefined} style={{ border: '1px solid var(--line)', borderRadius: 2, padding: 8, background: now ? 'rgba(255,255,255,0.04)' : 'none', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, minHeight: 160 }}>
       <span className="mono-label" style={{ color: now ? 'var(--white)' : undefined }}>{label}</span>
       {items.map((x) => (
         <div key={x.id} style={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>

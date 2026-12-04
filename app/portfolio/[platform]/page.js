@@ -150,7 +150,7 @@ export default function PortfolioPage() {
           ) : <div className="empty">Внось цифри раз на тиждень — тут з’явиться графік</div>}
         </section>
 
-        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <section className="card handles" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h2 className="card-title">Висновки</h2>
           <Insight label="Середня залученість" value={withViews.length ? `${avgEr}%` : '—'} hint={`(${cfg.item.likes.toLowerCase()} + ${cfg.item.comments.toLowerCase()} + ${cfg.item.saves.toLowerCase()}) / ${cfg.item.views.toLowerCase()}`} />
           <Insight label="Найкращий формат" value={byKind[0] ? byKind[0].k : '—'} hint={byKind[0] ? `${fmt(byKind[0].avg)} ${cfg.item.views.toLowerCase()} в середньому` : 'Внеси цифри в опубліковані роботи'} />

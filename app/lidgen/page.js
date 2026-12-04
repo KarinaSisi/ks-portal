@@ -204,7 +204,7 @@ export default function LidgenPage() {
       </section>
 
       <div className="grid2" style={{ gridTemplateColumns: 'minmax(0, 1.45fr) minmax(0, 1fr)' }}>
-        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <section className="card handles" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h2 className="card-title" style={{ marginBottom: 6 }}>Воронка заявок</h2>
           {funnel.steps.map((s) => (
             <div key={s.label} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 24px 40px', gap: 12, alignItems: 'center', fontFamily: 'var(--sans)', letterSpacing: '-0.05em' }}>
@@ -219,7 +219,7 @@ export default function LidgenPage() {
           </div>
         </section>
 
-        <section className="card">
+        <section className="card handles">
           <div className="between">
             <h2 className="card-title">Ціль активності</h2>
             <button type="button" className="btn link" onClick={changeGoal}>Змінити ціль</button>
@@ -233,7 +233,7 @@ export default function LidgenPage() {
         </section>
       </div>
 
-      <section className="card">
+      <section className="card handles">
         <div className="between" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
           <h2 className="card-title">Шаблон повідомлення</h2>
           <div className="row">

@@ -139,10 +139,10 @@ select.field { padding-right: 6px; }
 .day .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--gray); }
 .day .dot.on { background: #d9d9d9; }
 .day .dot.late { background: var(--red); }
-.day.today { background: rgba(255, 255, 255, 0.08); }
-.day { position: relative; }
-/* Selected day: four small corner handles, like a selection frame in Figma */
-.day.sel::after {
+.day.today, .day.sel { background: rgba(255, 255, 255, 0.08); }
+.day, .stat, .handles { position: relative; }
+/* Four small corner handles, like a selection frame in Figma: stat tiles, the selected day, key cards */
+.day.today::after, .day.sel::after, .stat::after, .handles::after {
   content: ''; position: absolute; inset: -3px; pointer-events: none;
   background:
     linear-gradient(#e2e2e2, #e2e2e2) top left / 6px 6px no-repeat,

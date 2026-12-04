@@ -148,7 +148,7 @@ export default function ClientPage() {
           </div>
         </section>
 
-        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <section className="card handles" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="between">
             <span style={{ fontFamily: 'var(--sans)', fontSize: 12, letterSpacing: '-0.05em' }}>Оплата</span>
             <span className="mono-label">[ {p.currency} ]</span>
