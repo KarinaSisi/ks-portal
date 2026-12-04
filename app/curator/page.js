@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Shell, { useRole } from '@/components/Shell';
 import Banner from '@/components/Banner';
 import Modal from '@/components/Modal';
@@ -30,6 +30,8 @@ function Curator() {
   const [editS, setEditS] = useState(null);
   const [editP, setEditP] = useState(null);
   const [q, setQ] = useState('');
+  const [report, setReport] = useState(false);
+  useEffect(() => { if (!guest && typeof window !== 'undefined' && window.location.search.includes('report=1')) setReport(true); }, [guest]);
 
   const active = students.rows.filter((s) => !['Завершила', 'Пішла'].includes(s.status));
   const overdue = active.filter((s) => s.end_date && diffDays(s.end_date) < 0).length;
@@ -82,6 +84,7 @@ function Curator() {
           </div>
           <div className="row">
             <input className="field" style={{ width: 220 }} placeholder="Пошук: ім’я, точка А…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Пошук учениць" />
+            {guest ? null : <button type="button" className="btn ghost" onClick={() => setReport(true)}>Звіт для Даші</button>}
             {guest ? null : <button type="button" className="btn" onClick={() => setEditS({ ...EMPTY_S, joined: today() })}><Icon.plus /> Додати ученицю</button>}
           </div>
         </div>
@@ -166,6 +169,7 @@ function Curator() {
         </div>
       </section>
 
+      {report ? <ReportModal students={active} prospects={openProspects} onClose={() => setReport(false)} /> : null}
       {editS ? (
         <Modal title={editS.id ? editS.name : 'Нова учениця'} onClose={() => setEditS(null)}>
           <StudentForm s={editS} onSave={saveS} onDelete={editS.id ? async () => { if (await students.remove(editS.id, 'Видалити ученицю?')) setEditS(null); } : null} />
@@ -218,5 +222,40 @@ function ProspectForm({ p, onSave, onDelete }) {
         <button className="btn" style={{ height: 32 }}>Зберегти</button>
       </div>
     </form>
+  );
+}
+
+// Weekly report for Даша: where every active student is and what's left — ready to copy into a message.
+function ReportModal({ students, prospects, onClose }) {
+  const build = () => {
+    const lines = [`Звіт по ученицях // ${dmy(today())}`, ''];
+    students.forEach((s, i) => {
+      const left = Math.max(Number(s.price || 0) - Number(s.paid || 0), 0);
+      const late = s.end_date && diffDays(s.end_date) < 0;
+      lines.push(`${i + 1}. ${s.name} — ${s.status.toLowerCase()}`);
+      if (s.end_date) lines.push(`   Термін: до ${dmy(s.end_date)}${late ? ` (прострочено на ${-diffDays(s.end_date)} дн.)` : ''}`);
+      lines.push(`   Оплата: ${left ? `лишилось ${money(left, s.currency)}` : 'оплачено повністю'}`);
+      lines.push(`   Що лишилось: ${s.notes ? s.notes.replace(/\n+/g, '; ') : '—'}`);
+      lines.push('');
+    });
+    if (prospects.length) {
+      lines.push('Потенційні учениці:');
+      prospects.forEach((p) => lines.push(`— ${p.name}: ${p.status.toLowerCase()}${p.est_start ? `, старт ~${dm(p.est_start)}` : ''}${p.tariff ? `, ${p.tariff}` : ''}`));
+    }
+    return lines.join('\n').trim();
+  };
+  const [text, setText] = useState(build);
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal title="Звіт для Даші" onClose={onClose}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <p className="muted2" style={{ margin: 0, fontSize: 11 }}>Зібрано з карток учениць (статус, термін, оплата, нотатки). Можна підправити перед відправкою. Щоб «Що лишилось» було точним — тримай нотатки в картках актуальними.</p>
+        <textarea className="field" rows={16} value={text} onChange={(e) => setText(e.target.value)} aria-label="Текст звіту" />
+        <div className="between">
+          <button type="button" className="btn link" onClick={() => setText(build())}>Зібрати заново</button>
+          <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {} }}>{copied ? 'Скопійовано ✓' : 'Скопіювати звіт'}</button>
+        </div>
+      </div>
+    </Modal>
   );
 }

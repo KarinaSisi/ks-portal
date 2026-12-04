@@ -11,6 +11,7 @@ import { useRows } from '@/lib/rows';
 import { money } from '@/lib/money';
 import { today, addDays, startOfWeek, weekDays, WD, dm, parse } from '@/lib/dates';
 
+const WEEKLY_STATS = [['behance', 'Behance'], ['linkedin', 'LinkedIn'], ['dribbble', 'Dribbble'], ['pinterest', 'Pinterest']];
 const TAGS = ['Клієнти', 'Лідген', 'Контент', 'Кураторство', 'Навчання', 'Курс', 'Особисте', 'Спорт'];
 const PRIOS = [['high', 'Важливо'], ['mid', 'Звичайно'], ['low', 'Можна потім']];
 const PRIO_ORDER = { high: 0, mid: 1, low: 2 };
@@ -25,7 +26,7 @@ export default function TodayPage() {
   const [weekStart, setWeekStart] = useState(startOfWeek());
   const [f, setF] = useState(EMPTY);
   const tasks = useRows('day_tasks', (q) => q.gte('day', addDays(weekStart, -60)).order('time_from', { nullsFirst: false }), [weekStart]);
-  const [auto, setAuto] = useState({ project: [], content: [], leads: [], steps: [], subs: [], projects: {} });
+  const [auto, setAuto] = useState({ project: [], content: [], leads: [], steps: [], subs: [], weekly: [], projects: {} });
 
   const loadAuto = useCallback(async () => {
     const [pt, pr, ci, ld, gs, sb] = await Promise.all([
@@ -37,12 +38,28 @@ export default function TodayPage() {
       supabase.from('subscriptions').select('*').eq('active', true).lte('next_date', day)
     ]);
     const projects = Object.fromEntries((pr.data || []).map((p) => [p.id, p]));
+
+    // Saturday routine (shows from Saturday until it's done that week): stats for portfolio sites + report for Даша.
+    const ws = startOfWeek(day), we = addDays(ws, 6), sat = addDays(ws, 5);
+    const weekly = [];
+    if (day >= sat) {
+      const [ps, rep] = await Promise.all([
+        supabase.from('portfolio_stats').select('platform').gte('day', ws).lte('day', we),
+        supabase.from('day_tasks').select('id').eq('tag', 'Звіт Даші').gte('day', ws).lte('day', we).limit(1)
+      ]);
+      const have = new Set((ps.data || []).map((x) => x.platform));
+      const missing = WEEKLY_STATS.filter(([k]) => !have.has(k));
+      if (missing.length) weekly.push({ id: 'stats', title: `Внести статистику: ${missing.map(([, l]) => l).join(', ')}`, href: `/portfolio/${missing[0][0]}`, links: missing });
+      if (!(rep.data || []).length) weekly.push({ id: 'report', title: 'Звіт для Даші по ученицях: що лишилось', href: '/curator?report=1' });
+    }
+
     setAuto({
       project: (pt.data || []).filter((t) => projects[t.project_id] && !projects[t.project_id].archived),
       content: ci.data || [],
       leads: ld.data || [],
       steps: gs.data || [],
       subs: sb.data || [],
+      weekly,
       projects
     });
   }, [day]);
@@ -53,7 +70,7 @@ export default function TodayPage() {
     .sort((a, b) => (toMin(a.time_from) ?? 9999) - (toMin(b.time_from) ?? 9999) || PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]), [tasks.rows, day]);
   const leftover = day === t0 ? tasks.rows.filter((t) => t.day < t0 && !t.done) : [];
 
-  const autoCount = auto.project.length + auto.content.length + auto.leads.length + auto.steps.length + auto.subs.length;
+  const autoCount = auto.project.length + auto.content.length + auto.leads.length + auto.steps.length + auto.subs.length + auto.weekly.length;
   const planned = mine.reduce((s, t) => {
     const a = toMin(t.time_from), b = toMin(t.time_to);
     return a != null && b != null && b > a ? s + (b - a) : s;
@@ -75,6 +92,11 @@ export default function TodayPage() {
     if (!f.title.trim()) return;
     await tasks.add({ ...f, title: f.title.trim(), day });
     setF({ ...EMPTY, tag: f.tag, priority: f.priority });
+  }
+
+  async function reportSent() {
+    setAuto((a) => ({ ...a, weekly: a.weekly.filter((w) => w.id !== 'report') }));
+    await tasks.add({ title: 'Звіт для Даші надіслано', day, tag: 'Звіт Даші', priority: 'mid', done: true });
   }
 
   async function toggleProjectTask(t) {
@@ -216,6 +238,20 @@ export default function TodayPage() {
             <span style={{ fontSize: 13 }}>Написати: {l.client}</span>
             <span className={`mono-label${l.next_contact < day ? ' red' : ''}`}>{l.next_contact < day ? `Мала бути ${dm(l.next_contact)}` : 'Контакт сьогодні'}</span>
             <Link href="/lidgen" className="tag">Лідген</Link>
+          </div>
+        ))}
+        {auto.weekly.map((w) => (
+          <div key={w.id} className="list-row" style={{ gridTemplateColumns: '30px minmax(0, 1fr) auto auto' }}>
+            {w.id === 'report'
+              ? <Check on={false} onClick={() => reportSent()} label="Звіт надіслано" />
+              : <span />}
+            <span style={{ fontSize: 13 }}>
+              {w.id === 'stats'
+                ? <>Внести статистику: {w.links.map(([k, l], i) => <span key={k}>{i ? ', ' : ''}<Link href={`/portfolio/${k}`} style={{ textDecoration: 'underline' }}>{l}</Link></span>)}</>
+                : w.title}
+            </span>
+            <span className={`mono-label${day > addDays(startOfWeek(day), 5) ? ' red' : ''}`}>{day > addDays(startOfWeek(day), 5) ? 'з суботи' : 'щосуботи'}</span>
+            <Link href={w.href} className="tag">{w.id === 'report' ? 'Скласти звіт' : 'Відкрити'}</Link>
           </div>
         ))}
         {auto.subs.map((x) => (
