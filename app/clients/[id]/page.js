@@ -53,10 +53,21 @@ export default function ClientPage() {
   const done = tasks.filter((t) => t.done).length;
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const paid = payments.filter((x) => x.paid).reduce((s, x) => s + Number(x.amount), 0);
-  const total = Number(p.total || 0);
+  const planned = payments.reduce((s, x) => s + Number(x.amount), 0);
+  const total = Number(p.total || 0) || planned; // no total set yet → use the sum of all payments
   const nextDue = payments.find((x) => !x.paid);
   const expected = Math.max(total - paid, 0);
   const sorted = [...tasks].sort((a, b) => Number(a.done) - Number(b.done) || (a.due || '9999').localeCompare(b.due || '9999'));
+
+  // Typing the paid total: the difference is recorded as a paid payment, so history stays correct.
+  async function setPaidTotal(v) {
+    const diff = Math.round((v - paid) * 100) / 100;
+    if (!diff) return;
+    if (diff < 0) { alert('Щоб зменшити суму — відкрий «Історію» і зніми галочку або видали зайвий платіж.'); return; }
+    const { data, error } = await supabase.from('payments').insert({ project_id: p.id, amount: diff, label: paid ? 'Оплата' : 'Передоплата', paid: true, paid_at: today() }).select().single();
+    if (error) return alert(error.message);
+    setPayments([...payments, data]);
+  }
 
   async function patchProject(patch) {
     setP({ ...p, ...patch });
@@ -159,6 +170,18 @@ export default function ClientPage() {
             <span className="muted" style={{ fontSize: 11 }}>/ {money(total, p.currency)}</span>
           </div>
           <div className="bar" style={{ height: 3 }}><span style={{ width: `${total ? Math.min((paid / total) * 100, 100) : 0}%` }} /></div>
+          <div className="grid2" style={{ gap: 8 }}>
+            <label className="lbl">Вся сума
+              <input className="field" type="number" min="0" key={`t-${p.total}`} defaultValue={p.total || ''} placeholder="напр. 800"
+                onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== Number(p.total || 0)) patchProject({ total: v }); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            </label>
+            <label className="lbl">Вже оплатили
+              <input className="field" type="number" min="0" key={`p-${paid}`} defaultValue={paid || ''} placeholder="0"
+                onBlur={(e) => setPaidTotal(Number(e.target.value) || 0)}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+            </label>
+          </div>
           <div className="between" style={{ fontSize: 10 }}>
             <span className="muted">Очікується</span>
             <span className={nextDue?.due && nextDue.due < today() ? 'red' : ''}>{money(expected, p.currency)}{nextDue?.due ? ` // до ${dm(nextDue.due)}` : ''}</span>
