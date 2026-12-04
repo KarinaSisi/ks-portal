@@ -19,6 +19,7 @@ export default function ClientPage() {
   const [p, setP] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [editSums, setEditSums] = useState(false);
   const [calls, setCalls] = useState([]);
   const [docs, setDocs] = useState([]);
   const [tab, setTab] = useState('notes');
@@ -163,14 +164,17 @@ export default function ClientPage() {
         <section className="card handles" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="between">
             <span style={{ fontFamily: 'var(--sans)', fontSize: 12, letterSpacing: '-0.05em' }}>Оплата</span>
-            <span className="mono-label">[ {p.currency} ]</span>
+            <span className="row" style={{ gap: 10 }}>
+              <button type="button" className="btn link" style={{ fontSize: 10.5 }} onClick={() => setEditSums((v) => !v)} aria-expanded={editSums}>{editSums ? 'Готово' : 'Змінити суми'}</button>
+              <span className="mono-label">[ {p.currency} ]</span>
+            </span>
           </div>
           <div className="row" style={{ alignItems: 'baseline', gap: 6 }}>
             <span style={{ fontFamily: 'var(--sans)', fontWeight: 500, fontSize: 32, letterSpacing: '-0.05em', lineHeight: 1 }}>{money(paid, p.currency)}</span>
             <span className="muted" style={{ fontSize: 11 }}>/ {money(total, p.currency)}</span>
           </div>
           <div className="bar" style={{ height: 3 }}><span style={{ width: `${total ? Math.min((paid / total) * 100, 100) : 0}%` }} /></div>
-          <div className="grid2" style={{ gap: 8 }}>
+          {editSums ? <div className="grid2" style={{ gap: 8 }}>
             <label className="lbl">Вся сума
               <input className="field" type="number" min="0" key={`t-${p.total}`} defaultValue={p.total || ''} placeholder="напр. 800"
                 onBlur={(e) => { const v = Number(e.target.value) || 0; if (v !== Number(p.total || 0)) patchProject({ total: v }); }}
@@ -179,9 +183,9 @@ export default function ClientPage() {
             <label className="lbl">Вже оплатили
               <input className="field" type="number" min="0" key={`p-${paid}`} defaultValue={paid || ''} placeholder="0"
                 onBlur={(e) => setPaidTotal(Number(e.target.value) || 0)}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); setEditSums(false); } }} />
             </label>
-          </div>
+          </div> : null}
           <div className="between" style={{ fontSize: 10 }}>
             <span className="muted">Очікується</span>
             <span className={nextDue?.due && nextDue.due < today() ? 'red' : ''}>{money(expected, p.currency)}{nextDue?.due ? ` // до ${dm(nextDue.due)}` : ''}</span>
