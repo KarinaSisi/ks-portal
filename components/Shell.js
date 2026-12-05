@@ -141,6 +141,18 @@ function Frame({ children, path }) {
 
   if (!ready || (role.guest && !path.startsWith(GUEST_HOME))) return <div className="loading">Завантаження…</div>;
 
+  // Guest (Даша): no sidebar at all — just the curator space, with a small logout in the corner
+  if (role.guest) {
+    return (
+      <div className="shell guest">
+        <main className="main"><RoleContext.Provider value={role}>{children}</RoleContext.Provider></main>
+        <button type="button" className="logout guest-logout" onClick={() => supabase.auth.signOut()}>
+          <Icon.logout /> Вийти
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="shell">
       <aside className="sidebar">

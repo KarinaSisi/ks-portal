@@ -222,3 +222,8 @@ select.field { padding-right: 6px; }
 .icon-btn.icon-btn-lg { width: 34px; height: 34px; }
 .stat.plain::after { display: none; }
 .bar.over > span { background: var(--red); }
+
+/* Guest view (Даша): no sidebar, full-width curator space */
+.shell.guest .main { padding: 32px 32px 60px; }
+.guest-logout { position: fixed; right: 40px; bottom: 28px; margin: 0; padding: 8px 14px; background: #121316; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; z-index: 50; }
+.guest-logout:hover { border-color: rgba(255,255,255,.3); }
