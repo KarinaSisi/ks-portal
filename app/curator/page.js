@@ -64,6 +64,15 @@ function Curator() {
     if (s) { await prospects.patch(p.id, { status: 'Зайшла' }); setEditS(toForm(s, EMPTY_S)); }
   }
 
+  if (guest && !owner) {
+    return (
+      <>
+        <Banner crumb="Кураторство" title="Кураторство" serif="Даша" />
+        <section className="card"><p className="muted2" style={{ margin: 0, fontSize: 12 }}>Доступ ще не налаштовано — напиши Карині, щоб вона підключила твій акаунт.</p></section>
+      </>
+    );
+  }
+
   return (
     <>
       <Banner crumb="Робота // Кураторство" title="Кураторство" serif="Даша" />
