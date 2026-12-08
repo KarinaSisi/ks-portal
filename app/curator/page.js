@@ -12,6 +12,7 @@ import { money } from '@/lib/money';
 
 const STATUSES = ['Навчається', 'На паузі', 'Захист', 'Завершила', 'Пішла'];
 const P_STATUSES = ['Думає', 'Консультація', 'Чекає старту', 'Передоплата', 'Зайшла', 'Відмова'];
+const TARIFFS = ['Тільки зі мною', 'Я + Даша'];
 const EMPTY_S = { name: '', joined: '', end_date: '', point_a: '', status: 'Навчається', price: '', paid: '', currency: 'USD', tariff: '', stage: '', progress: '', notes: '' };
 const EMPTY_P = { name: '', status: 'Думає', est_start: '', tariff: '', comment: '' };
 
@@ -50,7 +51,6 @@ function Curator() {
   const openProspects = prospects.rows.filter((p) => !['Зайшла', 'Відмова'].includes(p.status));
   // Хто вже зайшла — живе в «Ученицях», тут її не показуємо. Відмови — внизу списку.
   const prospectRows = prospects.rows.filter((p) => p.status !== 'Зайшла').sort((a, b) => (a.status === 'Відмова') - (b.status === 'Відмова'));
-  const tariffs = [...new Set([...students.rows, ...prospects.rows].map((x) => (x.tariff || '').trim()).filter(Boolean))];
   const soon = openProspects.filter((p) => p.est_start && diffDays(p.est_start) <= 14).length;
 
   async function saveS(f) {
@@ -186,19 +186,19 @@ function Curator() {
       {report ? <ReportModal students={active} prospects={openProspects} onClose={() => setReport(false)} /> : null}
       {editS ? (
         <Modal title={editS.id ? editS.name : 'Нова учениця'} onClose={() => setEditS(null)}>
-          <StudentForm s={editS} tariffs={tariffs} onSave={saveS} onDelete={editS.id ? async () => { if (await students.remove(editS.id, 'Видалити ученицю?')) setEditS(null); } : null} />
+          <StudentForm s={editS} onSave={saveS} onDelete={editS.id ? async () => { if (await students.remove(editS.id, 'Видалити ученицю?')) setEditS(null); } : null} />
         </Modal>
       ) : null}
       {editP ? (
         <Modal title={editP.id ? editP.name : 'Потенційна учениця'} onClose={() => setEditP(null)}>
-          <ProspectForm p={editP} tariffs={tariffs} onSave={saveP} onDelete={editP.id && !guest ? async () => { if (await prospects.remove(editP.id)) setEditP(null); } : null} />
+          <ProspectForm p={editP} onSave={saveP} onDelete={editP.id && !guest ? async () => { if (await prospects.remove(editP.id)) setEditP(null); } : null} />
         </Modal>
       ) : null}
     </>
   );
 }
 
-function StudentForm({ s, tariffs = [], onSave, onDelete }) {
+function StudentForm({ s, onSave, onDelete }) {
   const [f, setF] = useState(s);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -206,8 +206,7 @@ function StudentForm({ s, tariffs = [], onSave, onDelete }) {
       <label>Ім’я<input className="field" required value={f.name} onChange={set('name')} /></label>
       <label>Коли зайшла<input className="field" type="date" value={f.joined} onChange={set('joined')} /></label>
       <label>Має закінчити до<input className="field" type="date" value={f.end_date} onChange={set('end_date')} /></label>
-      <label>Тариф<input className="field" list="tariff-list" placeholder="Напр. Тільки з Кариною" value={f.tariff} onChange={set('tariff')} /></label>
-      <TariffList items={tariffs} />
+      <TariffSelect value={f.tariff} onChange={set('tariff')} />
       <label className="full">Точка А<textarea className="field" rows={3} placeholder="З чим прийшла: досвід, цілі, страхи" value={f.point_a} onChange={set('point_a')} /></label>
       <label>Статус<select className="field" value={f.status} onChange={set('status')}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
       <label>Валюта<select className="field" value={f.currency} onChange={set('currency')}><option value="USD">$</option><option value="UAH">₴</option></select></label>
@@ -225,12 +224,20 @@ function StudentForm({ s, tariffs = [], onSave, onDelete }) {
   );
 }
 
-// Підказки з тарифів, які вже траплялись — щоб писати однаково.
-function TariffList({ items }) {
-  return <datalist id="tariff-list">{items.map((t) => <option key={t} value={t} />)}</datalist>;
+// Два тарифи. Якщо в картці записано щось старе — воно теж лишається у списку, щоб не стерлось.
+function TariffSelect({ value, onChange }) {
+  const opts = value && !TARIFFS.includes(value) ? [...TARIFFS, value] : TARIFFS;
+  return (
+    <label>Тариф
+      <select className="field" value={value || ''} onChange={onChange}>
+        <option value="">— не вибрано —</option>
+        {opts.map((x) => <option key={x}>{x}</option>)}
+      </select>
+    </label>
+  );
 }
 
-function ProspectForm({ p, tariffs = [], onSave, onDelete }) {
+function ProspectForm({ p, onSave, onDelete }) {
   const [f, setF] = useState(p);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -238,8 +245,7 @@ function ProspectForm({ p, tariffs = [], onSave, onDelete }) {
       <label>Ім’я<input className="field" required value={f.name} onChange={set('name')} /></label>
       <label>Статус<select className="field" value={f.status} onChange={set('status')}>{P_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
       <label>Орієнтовний старт<input className="field" type="date" value={f.est_start} onChange={set('est_start')} /></label>
-      <label>Тариф<input className="field" list="tariff-list" placeholder="Напр. Тільки з Кариною" value={f.tariff} onChange={set('tariff')} /></label>
-      <TariffList items={tariffs} />
+      <TariffSelect value={f.tariff} onChange={set('tariff')} />
       <label className="full">Коментар<textarea className="field" rows={3} value={f.comment} onChange={set('comment')} /></label>
       <div className="full between">
         {onDelete ? <button type="button" className="btn link" onClick={onDelete}>Видалити</button> : <span />}
