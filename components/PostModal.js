@@ -10,10 +10,12 @@ export const STAGES = [
   ['planned', 'Запланувати'],
   ['published', 'Опубліковано']
 ];
-export const FORMATS = ['Рілс', 'Карусель', 'Сторіс', 'Пост'];
+export const FORMATS = ['Рілс', 'Рілс без слів', 'Япінг', 'Карусель', 'Сторіс', 'Пост'];
+// Формати, які показуються тегами в «Банку ідей».
+export const IDEA_FORMATS = ['Рілс', 'Рілс без слів', 'Япінг', 'Карусель'];
 export const RUBRICS = ['Особистий', 'Нові клієнти', 'Кейси', 'Експертність', 'Навчання', 'Карина-доєба', 'Лайфстайл', 'Естетика'];
 
-export const EMPTY_POST = { title: '', script: '', format: 'Рілс', rubric: 'Особистий', stage: 'idea', is_trial: false, publish_date: '', publish_time: '', minutes: 0, views: '', likes: '', comments: '', saves: '', shares: '', new_followers: '', hit: false };
+export const EMPTY_POST = { title: '', script: '', format: 'Рілс', rubric: 'Особистий', stage: 'idea', is_trial: false, publish_date: '', publish_time: '', minutes: 0, views: '', likes: '', comments: '', saves: '', shares: '', new_followers: '', hit: false, ref_url: '' };
 
 export const METRICS = [['views', 'Перегляди'], ['likes', 'Лайки'], ['comments', 'Коментарі'], ['saves', 'Збереження'], ['shares', 'Репости'], ['new_followers', 'Нові підписники']];
 
@@ -51,6 +53,7 @@ export default function PostModal({ post, onSave, onDelete, onClose }) {
           <input type="checkbox" checked={!!f.is_trial} onChange={set('is_trial')} /> Пробний рілс
         </label>
         {f.stage === 'published' ? <MetricsFields f={f} setF={setF} /> : null}
+        <label className="full">Референс (посилання)<input className="field" type="url" placeholder="https://www.instagram.com/reel/…" value={f.ref_url} onChange={set('ref_url')} /></label>
         <label className="full">Сценарій, тези, референси
           <textarea className="field" rows={6} maxLength={5000} value={f.script} onChange={set('script')} />
         </label>
@@ -67,6 +70,7 @@ export function cleanPost(f) {
   const row = {
     title: f.title.trim(), script: f.script || '', format: f.format, rubric: f.rubric || null, stage: f.stage,
     is_trial: !!f.is_trial, publish_date: f.publish_date || null, publish_time: f.publish_time || null, minutes: Number(f.minutes) || 0,
+    ref_url: (f.ref_url || '').trim() || null,
     ...(f.stage === 'published' ? metricsRow(f) : {})
   };
   return row;

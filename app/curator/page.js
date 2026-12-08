@@ -12,7 +12,7 @@ import { money } from '@/lib/money';
 
 const STATUSES = ['Навчається', 'На паузі', 'Захист', 'Завершила', 'Пішла'];
 const P_STATUSES = ['Думає', 'Консультація', 'Чекає старту', 'Передоплата', 'Зайшла', 'Відмова'];
-const EMPTY_S = { name: '', joined: '', end_date: '', point_a: '', status: 'Навчається', price: '', paid: '', currency: 'USD', notes: '' };
+const EMPTY_S = { name: '', joined: '', end_date: '', point_a: '', status: 'Навчається', price: '', paid: '', currency: 'USD', tariff: '', stage: '', progress: '', notes: '' };
 const EMPTY_P = { name: '', status: 'Думає', est_start: '', tariff: '', comment: '' };
 
 const left = (s) => Math.max(Number(s.price || 0) - Number(s.paid || 0), 0);
@@ -48,6 +48,9 @@ function Curator() {
   }, [students.rows]);
   const both = (usd, uah) => (uah ? `${money(usd)} + ${money(uah, 'UAH')}` : money(usd));
   const openProspects = prospects.rows.filter((p) => !['Зайшла', 'Відмова'].includes(p.status));
+  // Хто вже зайшла — живе в «Ученицях», тут її не показуємо. Відмови — внизу списку.
+  const prospectRows = prospects.rows.filter((p) => p.status !== 'Зайшла').sort((a, b) => (a.status === 'Відмова') - (b.status === 'Відмова'));
+  const tariffs = [...new Set([...students.rows, ...prospects.rows].map((x) => (x.tariff || '').trim()).filter(Boolean))];
   const soon = openProspects.filter((p) => p.est_start && diffDays(p.est_start) <= 14).length;
 
   async function saveS(f) {
@@ -60,7 +63,7 @@ function Curator() {
   }
   async function convert(p) {
     if (!confirm(`Перенести ${p.name} в учениці?`)) return;
-    const s = await students.add({ name: p.name, joined: p.est_start || today(), status: 'Навчається', notes: [p.tariff, p.comment].filter(Boolean).join(' // ') });
+    const s = await students.add({ name: p.name, joined: p.est_start || today(), status: 'Навчається', tariff: p.tariff || null, notes: p.comment || null });
     if (s) { await prospects.patch(p.id, { status: 'Зайшла' }); setEditS(toForm(s, EMPTY_S)); }
   }
 
@@ -99,7 +102,7 @@ function Curator() {
         </div>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Хто</th><th>Коли зайшла</th><th>Закінчити до</th><th>Точка А</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
+            <thead><tr><th>Хто</th><th>Тариф</th><th>Коли зайшла</th><th>Закінчити до</th><th>Точка А</th><th>Етап зараз</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
             <tbody>
               {shown.map((s) => {
                 const pct = s.price ? (Number(s.paid || 0) / Number(s.price)) * 100 : 0;
@@ -107,6 +110,7 @@ function Curator() {
                   <tr key={s.id} className={guest ? '' : 'clickable'} onClick={() => !guest && setEditS(toForm(s, EMPTY_S))}
                     style={s.end_date && diffDays(s.end_date) < 0 && !['Завершила', 'Пішла'].includes(s.status) ? { boxShadow: 'inset 2px 0 0 var(--red)' } : undefined}>
                     <td style={{ fontWeight: 500 }}>{s.name}</td>
+                    <td style={{ textTransform: 'none', maxWidth: 140 }}>{s.tariff || '—'}</td>
                     <td>{dmy(s.joined) || '—'}</td>
                     <td>
                       {s.end_date ? (() => {
@@ -121,6 +125,7 @@ function Curator() {
                       })() : '—'}
                     </td>
                     <td style={{ textTransform: 'none', maxWidth: 260 }}>{s.point_a || '—'}</td>
+                    <td style={{ textTransform: 'none', maxWidth: 180 }}>{s.stage || '—'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <select className="status-select" disabled={guest} value={s.status} onChange={(e) => students.patch(s.id, { status: e.target.value })} aria-label={`Статус: ${s.name}`}>
                         {STATUSES.map((x) => <option key={x}>{x}</option>)}
@@ -156,7 +161,7 @@ function Curator() {
           <table className="table">
             <thead><tr><th>Ім’я</th><th>Статус</th><th>Орієнт. старт</th><th>Тариф</th><th>Коментар</th><th /></tr></thead>
             <tbody>
-              {prospects.rows.map((p) => (
+              {prospectRows.map((p) => (
                 <tr key={p.id} className="clickable" onClick={() => setEditP(toForm(p, EMPTY_P))} style={{ opacity: ['Зайшла', 'Відмова'].includes(p.status) ? 0.45 : 1 }}>
                   <td style={{ fontWeight: 500 }}>{p.name}</td>
                   <td onClick={(e) => e.stopPropagation()}>
@@ -174,39 +179,43 @@ function Curator() {
               ))}
             </tbody>
           </table>
-          {prospects.loaded && !prospects.rows.length ? <div className="empty">Тут Даша записує тих, хто може зайти на навчання</div> : null}
+          {prospects.loaded && !prospectRows.length ? <div className="empty">Тут Даша записує тих, хто може зайти на навчання</div> : null}
         </div>
       </section>
 
       {report ? <ReportModal students={active} prospects={openProspects} onClose={() => setReport(false)} /> : null}
       {editS ? (
         <Modal title={editS.id ? editS.name : 'Нова учениця'} onClose={() => setEditS(null)}>
-          <StudentForm s={editS} onSave={saveS} onDelete={editS.id ? async () => { if (await students.remove(editS.id, 'Видалити ученицю?')) setEditS(null); } : null} />
+          <StudentForm s={editS} tariffs={tariffs} onSave={saveS} onDelete={editS.id ? async () => { if (await students.remove(editS.id, 'Видалити ученицю?')) setEditS(null); } : null} />
         </Modal>
       ) : null}
       {editP ? (
         <Modal title={editP.id ? editP.name : 'Потенційна учениця'} onClose={() => setEditP(null)}>
-          <ProspectForm p={editP} onSave={saveP} onDelete={editP.id && !guest ? async () => { if (await prospects.remove(editP.id)) setEditP(null); } : null} />
+          <ProspectForm p={editP} tariffs={tariffs} onSave={saveP} onDelete={editP.id && !guest ? async () => { if (await prospects.remove(editP.id)) setEditP(null); } : null} />
         </Modal>
       ) : null}
     </>
   );
 }
 
-function StudentForm({ s, onSave, onDelete }) {
+function StudentForm({ s, tariffs = [], onSave, onDelete }) {
   const [f, setF] = useState(s);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <form className="form-grid" onSubmit={(e) => { e.preventDefault(); onSave(f); }}>
       <label>Ім’я<input className="field" required value={f.name} onChange={set('name')} /></label>
       <label>Коли зайшла<input className="field" type="date" value={f.joined} onChange={set('joined')} /></label>
-      <label className="full">Має закінчити до<input className="field" type="date" value={f.end_date} onChange={set('end_date')} /></label>
+      <label>Має закінчити до<input className="field" type="date" value={f.end_date} onChange={set('end_date')} /></label>
+      <label>Тариф<input className="field" list="tariff-list" placeholder="Напр. Тільки з Кариною" value={f.tariff} onChange={set('tariff')} /></label>
+      <TariffList items={tariffs} />
       <label className="full">Точка А<textarea className="field" rows={3} placeholder="З чим прийшла: досвід, цілі, страхи" value={f.point_a} onChange={set('point_a')} /></label>
       <label>Статус<select className="field" value={f.status} onChange={set('status')}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
       <label>Валюта<select className="field" value={f.currency} onChange={set('currency')}><option value="USD">$</option><option value="UAH">₴</option></select></label>
       <label>Ціна<input className="field" type="number" min="0" value={f.price} onChange={set('price')} /></label>
       <label>Вже оплатила<input className="field" type="number" min="0" value={f.paid} onChange={set('paid')} /></label>
       <p className="full muted2" style={{ margin: 0, fontSize: 11 }}>Лишилось: {money(Math.max((Number(f.price) || 0) - (Number(f.paid) || 0), 0), f.currency)}</p>
+      <label className="full">Етап зараз<input className="field" placeholder="Напр. Дизайн головної, 2-й проєкт" value={f.stage} onChange={set('stage')} /></label>
+      <label className="full">Що вже зробила<textarea className="field" rows={3} placeholder="Готові уроки, проєкти, домашки — піде у звіт для Даші" value={f.progress} onChange={set('progress')} /></label>
       <label className="full">Нотатки<textarea className="field" rows={3} value={f.notes} onChange={set('notes')} /></label>
       <div className="full between">
         {onDelete ? <button type="button" className="btn link" onClick={onDelete}>Видалити</button> : <span />}
@@ -216,7 +225,12 @@ function StudentForm({ s, onSave, onDelete }) {
   );
 }
 
-function ProspectForm({ p, onSave, onDelete }) {
+// Підказки з тарифів, які вже траплялись — щоб писати однаково.
+function TariffList({ items }) {
+  return <datalist id="tariff-list">{items.map((t) => <option key={t} value={t} />)}</datalist>;
+}
+
+function ProspectForm({ p, tariffs = [], onSave, onDelete }) {
   const [f, setF] = useState(p);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -224,7 +238,8 @@ function ProspectForm({ p, onSave, onDelete }) {
       <label>Ім’я<input className="field" required value={f.name} onChange={set('name')} /></label>
       <label>Статус<select className="field" value={f.status} onChange={set('status')}>{P_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
       <label>Орієнтовний старт<input className="field" type="date" value={f.est_start} onChange={set('est_start')} /></label>
-      <label>Тариф<input className="field" placeholder="Напр. Базовий / З куратором" value={f.tariff} onChange={set('tariff')} /></label>
+      <label>Тариф<input className="field" list="tariff-list" placeholder="Напр. Тільки з Кариною" value={f.tariff} onChange={set('tariff')} /></label>
+      <TariffList items={tariffs} />
       <label className="full">Коментар<textarea className="field" rows={3} value={f.comment} onChange={set('comment')} /></label>
       <div className="full between">
         {onDelete ? <button type="button" className="btn link" onClick={onDelete}>Видалити</button> : <span />}
@@ -234,7 +249,7 @@ function ProspectForm({ p, onSave, onDelete }) {
   );
 }
 
-// Weekly report for Даша: where every active student is and what's left — ready to copy into a message.
+// Weekly report for Даша: tariff, current stage and what's done for every active student — ready to copy into a message.
 function ReportModal({ students, prospects, onClose }) {
   const build = () => {
     const lines = [`Звіт по ученицях // ${dmy(today())}`, ''];
@@ -242,9 +257,11 @@ function ReportModal({ students, prospects, onClose }) {
       const left = Math.max(Number(s.price || 0) - Number(s.paid || 0), 0);
       const late = s.end_date && diffDays(s.end_date) < 0;
       lines.push(`${i + 1}. ${s.name} — ${s.status.toLowerCase()}`);
+      lines.push(`   Тариф: ${s.tariff || '—'}`);
       if (s.end_date) lines.push(`   Термін: до ${dmy(s.end_date)}${late ? ` (прострочено на ${-diffDays(s.end_date)} дн.)` : ''}`);
       lines.push(`   Оплата: ${left ? `лишилось ${money(left, s.currency)}` : 'оплачено повністю'}`);
-      lines.push(`   Що лишилось: ${s.notes ? s.notes.replace(/\n+/g, '; ') : '—'}`);
+      lines.push(`   Етап зараз: ${s.stage || '—'}`);
+      lines.push(`   Що зробила: ${s.progress ? s.progress.replace(/\n+/g, '; ') : '—'}`);
       lines.push('');
     });
     if (prospects.length) {
@@ -258,7 +275,7 @@ function ReportModal({ students, prospects, onClose }) {
   return (
     <Modal title="Звіт для Даші" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <p className="muted2" style={{ margin: 0, fontSize: 11 }}>Зібрано з карток учениць (статус, термін, оплата, нотатки). Можна підправити перед відправкою. Щоб «Що лишилось» було точним — тримай нотатки в картках актуальними.</p>
+        <p className="muted2" style={{ margin: 0, fontSize: 11 }}>Зібрано з карток учениць (тариф, статус, термін, оплата, етап, що зробила). Можна підправити перед відправкою. Щоб звіт був точним — онови в картках «Етап зараз» і «Що вже зробила».</p>
         <textarea className="field" rows={16} value={text} onChange={(e) => setText(e.target.value)} aria-label="Текст звіту" />
         <div className="between">
           <button type="button" className="btn link" onClick={() => setText(build())}>Зібрати заново</button>
