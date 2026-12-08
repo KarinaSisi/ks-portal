@@ -102,7 +102,7 @@ function Curator() {
         </div>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Хто</th><th>Тариф</th><th>Коли зайшла</th><th>Закінчити до</th><th>Точка А</th><th>Етап зараз</th><th>Статус</th><th>Ціна</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
+            <thead><tr><th>Хто</th><th>Тариф</th><th>Коли зайшла</th><th>Закінчити до</th><th>Точка А</th><th>Етап зараз</th><th>Статус</th><th>Оплачено</th><th>Лишилось</th><th style={{ width: 130 }}>Оплачено, %</th></tr></thead>
             <tbody>
               {shown.map((s) => {
                 const pct = s.price ? (Number(s.paid || 0) / Number(s.price)) * 100 : 0;
@@ -124,14 +124,15 @@ function Curator() {
                         );
                       })() : '—'}
                     </td>
-                    <td style={{ textTransform: 'none', maxWidth: 260 }}>{s.point_a || '—'}</td>
+                    <td style={{ textTransform: 'none', maxWidth: 240 }} title={s.point_a || undefined}>
+                      <span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.point_a || '—'}</span>
+                    </td>
                     <td style={{ textTransform: 'none', maxWidth: 180 }}>{s.stage || '—'}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <select className="status-select" disabled={guest} value={s.status} onChange={(e) => students.patch(s.id, { status: e.target.value })} aria-label={`Статус: ${s.name}`}>
                         {STATUSES.map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </td>
-                    <td>{money(s.price, s.currency)}</td>
                     <td>{money(s.paid, s.currency)}</td>
                     <td className={left(s) ? '' : 'green'}>{left(s) ? money(left(s), s.currency) : 'Оплачено'}</td>
                     <td>
