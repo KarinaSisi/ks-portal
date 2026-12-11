@@ -215,7 +215,7 @@ function StudentForm({ s, onSave, onDelete }) {
       <label>Вже оплатила<input className="field" type="number" min="0" value={f.paid} onChange={set('paid')} /></label>
       <p className="full muted2" style={{ margin: 0, fontSize: 11 }}>Лишилось: {money(Math.max((Number(f.price) || 0) - (Number(f.paid) || 0), 0), f.currency)}</p>
       <label className="full">Етап зараз<input className="field" placeholder="Напр. Дизайн головної, 2-й проєкт" value={f.stage} onChange={set('stage')} /></label>
-      <label className="full">Що вже зробила<textarea className="field" rows={3} placeholder="Готові уроки, проєкти, домашки — піде у звіт для Даші" value={f.progress} onChange={set('progress')} /></label>
+      <label className="full">Що вже зробила<textarea className="field" rows={3} placeholder="Готові уроки, проєкти, домашки" value={f.progress} onChange={set('progress')} /></label>
       <label className="full">Нотатки<textarea className="field" rows={3} value={f.notes} onChange={set('notes')} /></label>
       <div className="full between">
         {onDelete ? <button type="button" className="btn link" onClick={onDelete}>Видалити</button> : <span />}
@@ -256,7 +256,7 @@ function ProspectForm({ p, onSave, onDelete }) {
   );
 }
 
-// Weekly report for Даша: tariff, current stage and what's done for every active student — ready to copy into a message.
+// Weekly report for Даша: tariff, term, payment and current stage for every active student (without what's already done) — ready to copy into a message.
 function ReportModal({ students, prospects, onClose }) {
   const build = () => {
     const lines = [`Звіт по ученицях // ${dmy(today())}`, ''];
@@ -268,7 +268,6 @@ function ReportModal({ students, prospects, onClose }) {
       if (s.end_date) lines.push(`   Термін: до ${dmy(s.end_date)}${late ? ` (прострочено на ${-diffDays(s.end_date)} дн.)` : ''}`);
       lines.push(`   Оплата: ${left ? `лишилось ${money(left, s.currency)}` : 'оплачено повністю'}`);
       lines.push(`   Етап зараз: ${s.stage || '—'}`);
-      lines.push(`   Що зробила: ${s.progress ? s.progress.replace(/\n+/g, '; ') : '—'}`);
       lines.push('');
     });
     if (prospects.length) {
@@ -282,7 +281,7 @@ function ReportModal({ students, prospects, onClose }) {
   return (
     <Modal title="Звіт для Даші" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <p className="muted2" style={{ margin: 0, fontSize: 11 }}>Зібрано з карток учениць (тариф, статус, термін, оплата, етап, що зробила). Можна підправити перед відправкою. Щоб звіт був точним — онови в картках «Етап зараз» і «Що вже зробила».</p>
+        <p className="muted2" style={{ margin: 0, fontSize: 11 }}>Зібрано з карток учениць (тариф, статус, термін, оплата, етап). Можна підправити перед відправкою. Щоб звіт був точним — онови в картках «Етап зараз».</p>
         <textarea className="field" rows={16} value={text} onChange={(e) => setText(e.target.value)} aria-label="Текст звіту" />
         <div className="between">
           <button type="button" className="btn link" onClick={() => setText(build())}>Зібрати заново</button>
