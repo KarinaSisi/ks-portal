@@ -9,7 +9,7 @@ export default function Home() {
   useEffect(() => {
     let last = '/lidgen';
     try { last = localStorage.getItem('ks:last') || '/lidgen'; } catch {}
-    if (last === '/' || last === '/login') last = '/lidgen';
+    if (last === '/' || last === '/login' || last.startsWith('/course')) last = '/lidgen';
     router.replace(last);
   }, [router]);
   return <div className="loading">Завантаження…</div>;

@@ -10,7 +10,7 @@ const WORK = [
   { href: '/lidgen', label: 'Лідген', icon: 'mail' },
   { href: '/clients', label: 'Клієнти [ сайти ]', icon: 'users' },
   { href: '/curator', label: 'Кураторство [ Даша ]', icon: 'userPlus' },
-  { href: '/course', label: 'Моє навчання [ план ]', icon: 'mic' },
+  // Тимчасово приховано: { href: '/course', label: 'Моє навчання [ план ]', icon: 'mic' },
   { href: '/portfolio/behance', label: 'Behance', icon: 'behance' },
   { href: '/portfolio/linkedin', label: 'LinkedIn', icon: 'linkedin' },
   { href: '/portfolio/dribbble', label: 'Dribbble', icon: 'dribbble' },
